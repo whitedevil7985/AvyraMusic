@@ -2,6 +2,7 @@
 from ._common import *
 from ..core.runtime import notify_track_started
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.enums import ParseMode
 
 
 def _duration_text(seconds):
@@ -53,7 +54,7 @@ def _edit_track_status(message, status, track, heading, requester, keyboard):
         message,
         status,
         _track_message(track, heading, requester),
-        parse_mode="html",
+        parse_mode=ParseMode.HTML,
         reply_markup=keyboard,
         disable_web_page_preview=True,
     )
