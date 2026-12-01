@@ -2,18 +2,19 @@
 import html
 from pyrogram import filters
 from pyrogram.enums import ParseMode
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto
 from ._common import *
 from .. import __version__
+from ..config import START_IMAGE
 
 START_TEXT = (
-    "<b>🎵 AvyraMusic</b>\\n"
-    "Hey {name}! 👋\\n\\n"
-    "I stream music in your Telegram voice and video chats from YouTube, Spotify, SoundCloud, Apple Music and more.\\n\\n"
-    "<b>Enjoy high-quality audio, fast downloads and smooth playback.</b>\\n"
-    "Queue, loop, shuffle, seek and control playback speed with ease.\\n\\n"
-    "<i>Tap the buttons below to add me to your group or explore commands.</i>\\n\\n"
-    "<blockquote>🎧 Your music. Your vibe.\\nVersion: <code>{version}</code></blockquote>"
+    "<b>🎵 AvyraMusic</b>\n"
+    "Hey {name}! 👋\n\n"
+    "I stream music in your Telegram voice and video chats from YouTube, Spotify, SoundCloud, Apple Music and more.\n\n"
+    "<b>Enjoy high-quality audio, fast downloads and smooth playback.</b>\n"
+    "Queue, loop, shuffle, seek and control playback speed with ease.\n\n"
+    "<i>Tap the buttons below to add me or explore commands.</i>\n\n"
+    "<blockquote>🎧 Your music. Your vibe.\nVersion: <code>{version}</code></blockquote>"
 )
 
 HELP_TEXT = (
@@ -94,13 +95,8 @@ def _help_keyboard(page=None):
         ]
     return InlineKeyboardMarkup(rows)
 
-@bot.on_message(filters.command("start") & filters.private)
-def start_cmd(client, message):
-    if message.from_user:
-        register_user(message.from_user.id)
-    name = html.escape(message.from_user.first_name or "Music lover") if message.from_user else "Music lover"
-    username = client.get_me().username
-    keyboard = InlineKeyboardMarkup([
+def _start_keyboard(username):
+    return InlineKeyboardMarkup([
         [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true")],
         [InlineKeyboardButton("❓ Help & Commands", callback_data="avyra_help")],
         [
@@ -109,8 +105,19 @@ def start_cmd(client, message):
         ],
         [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
     ])
-    send_reply(message, START_TEXT.format(name=name, version=__version__), parse_mode=ParseMode.HTML, reply_markup=keyboard)
 
+@bot.on_message(filters.command("start") & filters.private)
+def start_cmd(client, message):
+    if message.from_user:
+        register_user(message.from_user.id)
+    name = html.escape(message.from_user.first_name or "Music lover") if message.from_user else "Music lover"
+    username = client.get_me().username
+    message.reply_photo(
+        START_IMAGE,
+        caption=START_TEXT.format(name=name, version=__version__),
+        parse_mode=ParseMode.HTML,
+        reply_markup=_start_keyboard(username),
+    )
 
 @bot.on_callback_query(filters.regex("^avyra_help(?::(admins|public|owner|sudoers))?$"))
 def start_help_callback(_, query):
@@ -118,12 +125,10 @@ def start_help_callback(_, query):
     data = query.data.split(":", 1)
     page = data[1] if len(data) > 1 else None
     text = HELP_PAGES.get(page, HELP_TEXT) if page else HELP_TEXT
-    query.message.edit_text(
-        text,
-        parse_mode=ParseMode.HTML,
-        reply_markup=_help_keyboard(page),
-    )
-
+    if query.message.photo:
+        query.message.edit_caption(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
+    else:
+        query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
 
 @bot.on_callback_query(filters.regex("^avyra_home$"))
 def start_home_callback(client, query):
@@ -131,20 +136,15 @@ def start_home_callback(client, query):
     user = query.from_user
     name = html.escape(user.first_name or "Music lover")
     username = client.get_me().username
-    query.message.edit_text(
-        START_TEXT.format(name=name, version=__version__),
-        parse_mode=ParseMode.HTML,
-        reply_markup=InlineKeyboardMarkup([
-            [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true")],
-            [InlineKeyboardButton("❓ Help & Commands", callback_data="avyra_help")],
-            [
-                InlineKeyboardButton("📢 Updates", url="https://t.me/AvyraUpdates"),
-                InlineKeyboardButton("💬 Support", url="https://t.me/AvyraNetwork"),
-            ],
-            [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
-        ]),
-    )
-
+    caption = START_TEXT.format(name=name, version=__version__)
+    keyboard = _start_keyboard(username)
+    if query.message.photo:
+        query.message.edit_media(
+            InputMediaPhoto(media=START_IMAGE, caption=caption, parse_mode=ParseMode.HTML),
+            reply_markup=keyboard,
+        )
+    else:
+        query.message.edit_text(caption, parse_mode=ParseMode.HTML, reply_markup=keyboard)
 
 @bot.on_message(filters.command(["help", "commands"]))
 def help_cmd(_, message):
