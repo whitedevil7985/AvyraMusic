@@ -1,77 +1,157 @@
-# NoxMusic
+<div align="center">
 
-Python Telegram group voice-chat music bot for Heroku and VPS.
+# 🎧 NoxMusic
 
-NoxMusic is an independent implementation inspired by the feature set and workflows of YukkiMusic. It is not a line-for-line port.
+### A feature-rich Telegram group voice-chat music bot
 
-## Current implementation
+**Fast • Modular • Multi-Assistant • Heroku & VPS Ready**
 
-- YouTube audio search and URL resolution through yt-dlp.
-- Video-capable YouTube playback through `/vplay` and `/fvplay` using PyTgCalls `MediaStream` (must be runtime-tested in a real group call).
-- Optional HTTP music-provider fallback using `MUSIC_API_URL`.
-- Group playback with per-chat queue isolation.
-- Automatic next-track advancement on PyTgCalls stream-end events.
-- Multiple assistant sessions with least-active selection and retry/failover.
-- Queue commands: `/play`, `/fplay` (admin-only force play; replaces current playback and clears pending queue), `/vplay`, `/fvplay`, `/queue`, `/skip`, `/remove`, `/move`, `/clear`.
-- Utility commands: `/help`, `/id`, `/ping`, `/stats`.
-- Replied Telegram audio/voice/audio-document playback with temporary-file cleanup.
-- Owner-only `/broadcast` to users who have previously started the bot; supports text and copying a replied message or media.
-- `/lang en|hi` switches the group response language between English and Hindi for the translated command responses.
-- Playback commands: `/pause`, `/resume`, `/stop`, `/end`, `/loop`, `/seek`, `/seekback`, `/time`, `/speed`, `/volume`, `/mute`, `/unmute`.
-- Owner controls: `/addsudo`, `/delsudo`, `/addauth`, `/delauth`, `/maintenance`.
-- Group controls: `/adminmode`, `/playmode`.
-- MongoDB-backed sudo/auth lists, settings and registered private users, with process-local fallback if MongoDB is not configured or unavailable.
-- GitHub Actions test workflow, Dockerfile and Heroku Procfile.
+<p>
+  <a href="https://github.com/whitedevil7985/NoxMusic">
+    <img src="https://img.shields.io/badge/GitHub-NoxMusic-181717?style=for-the-badge&logo=github" alt="GitHub">
+  </a>
+  <a href="https://www.python.org/">
+    <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+">
+  </a>
+  <a href="https://www.heroku.com/">
+    <img src="https://img.shields.io/badge/Deploy-Heroku-430098?style=for-the-badge&logo=heroku&logoColor=white" alt="Heroku">
+  </a>
+  <a href="https://www.docker.com/">
+    <img src="https://img.shields.io/badge/Deploy-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
+  </a>
+</p>
 
-## Project structure
+<p>
+  <a href="#-features">Features</a> •
+  <a href="#-project-structure">Structure</a> •
+  <a href="#-configuration">Configuration</a> •
+  <a href="#-deployment">Deployment</a> •
+  <a href="#-developer--owner">Developer</a>
+</p>
+
+</div>
+
+---
+
+## ✨ About
+
+**NoxMusic** is a modular Python music bot for Telegram group voice chats. It is designed for queue-based playback, multiple assistant accounts, and deployment on **Heroku** or your own **VPS**.
+
+NoxMusic is an independent project inspired by the feature set and workflows of YukkiMusic. It is not a line-for-line port.
+
+## 🚀 Features
+
+| Feature | Details |
+|---|---|
+| 🎵 Music playback | Search and play YouTube audio with `/play` |
+| 🎬 Video playback | `/vplay` and `/fvplay` using PyTgCalls MediaStream |
+| 🤖 Multi-assistant | Multiple user sessions, automatic assistant selection and retry/failover |
+| 📋 Queue manager | Add, view, remove, move, clear and skip tracks |
+| ⏭️ Auto next | Automatically advances the queue when a stream ends |
+| 📩 Telegram media | Play replied audio, voice and audio documents |
+| 📢 Broadcast | Owner-only broadcast to users who have started the bot |
+| 🌐 Languages | English and Hindi response translations |
+| 🛡️ Admin tools | Sudo/auth management, maintenance and group playback controls |
+| 💾 Database | MongoDB-backed settings and access lists, with process-local fallback |
+
+### 🎛️ Commands
+
+<details>
+<summary><b>🎶 Music & queue</b></summary>
+
+- `/play` — Search and play a track
+- `/fplay` — Force play (admin-only)
+- `/vplay` — Play a video track
+- `/fvplay` — Force video play (admin-only)
+- `/queue` — Show the current queue
+- `/skip` — Skip the current track
+- `/remove` — Remove a queued track
+- `/move` — Move a queued track
+- `/clear` — Clear pending tracks
+
+</details>
+
+<details>
+<summary><b>⏯️ Playback controls</b></summary>
+
+`/pause` · `/resume` · `/stop` · `/end` · `/loop` · `/seek` · `/seekback` · `/time` · `/speed` · `/volume` · `/mute` · `/unmute`
+
+</details>
+
+<details>
+<summary><b>⚙️ General, owner & group</b></summary>
+
+- General: `/help`, `/id`, `/ping`, `/stats`, `/lang`
+- Owner: `/broadcast`, `/addsudo`, `/delsudo`, `/addauth`, `/delauth`, `/maintenance`
+- Group: `/adminmode`, `/playmode`
+
+</details>
+
+## 🧩 Project structure
+
+The codebase follows a feature-based Python package layout to keep the bot maintainable and easy to extend.
 
 ```text
 NoxMusic/
 ├── .github/workflows/       # CI checks
 ├── src/noxmusic/
-│   ├── core/                 # Runtime, assistant manager and queue engine
-│   ├── database/             # MongoDB storage and fallback backend
-│   ├── platforms/            # YouTube and media-source resolvers
-│   ├── plugins/              # General, music, playback, admin and owner commands
-│   ├── utils/                # Translations, time and environment helpers
-│   ├── config.py             # Environment configuration
-│   ├── main.py               # Application bootstrap and plugin loading
-│   └── __main__.py           # python -m noxmusic entry point
-├── tests/                    # Automated tests
-├── .env.example              # Environment template
-├── Dockerfile                # VPS/container image
-├── Procfile                  # Heroku worker process
-├── pyproject.toml            # Python build and test configuration
-├── setup.py                  # Package installation metadata
-└── requirements.txt          # Runtime dependencies
+│   ├── core/                # Runtime, assistant manager and queue engine
+│   ├── database/            # MongoDB storage and fallback backend
+│   ├── platforms/           # YouTube and media-source resolvers
+│   ├── plugins/             # General, music, playback, admin and owner commands
+│   ├── utils/               # Translations, time and environment helpers
+│   ├── config.py            # Environment configuration
+│   ├── main.py              # Application bootstrap and plugin loading
+│   └── __main__.py          # python -m noxmusic entry point
+├── tests/                   # Automated tests
+├── .env.example             # Environment variable template
+├── Dockerfile               # VPS/container deployment
+├── Procfile                 # Heroku worker process
+├── pyproject.toml           # Python build and test configuration
+├── setup.py                 # Package installation metadata
+└── requirements.txt         # Runtime dependencies
 ```
 
-## Setup
+## ⚙️ Configuration
 
-Requirements:
+**Requirements**
 - Python 3.11+
 - Telegram API ID and API hash
-- Bot token
-- At least one Pyrogram user session (`SESSION`, optionally followed by `SESSION1`, `SESSION2`, and so on)
-- FFmpeg and a working Telegram group voice chat
-- MongoDB recommended for persistent settings and access lists
+- Telegram bot token
+- At least one valid Pyrogram user session for voice-chat playback
+- FFmpeg and a group voice chat the assistant can join
+- MongoDB (recommended for persistent settings and access lists)
 
-Copy `.env.example` to `.env` and set:
+Copy `.env.example` to `.env` and configure the variables:
 
 | Variable | Purpose |
 |---|---|
 | `API_ID`, `API_HASH` | Telegram application credentials |
-| `BOT_TOKEN` | Bot account token |
-| `OWNER_ID` | Numeric Telegram owner ID |
-| `SESSION`, `SESSION1`, `SESSION2`, ... | Individual assistant user sessions |
-| `MONGO_DB_URI`, `DB_NAME` | Optional persistent storage |
-| `MUSIC_API_URL` | Optional fallback API returning JSON with a direct `url` field |
-| `YOUTUBE_COOKIES` | Optional path to a YouTube cookies file |
-| `LOG_LEVEL` | Logging level |
+| `BOT_TOKEN` | Telegram bot token |
+| `OWNER_ID` | Owner's numeric Telegram ID |
+| `SESSION`, `SESSION1`, `SESSION2`, ... | One assistant user session per variable |
+| `MONGO_DB_URI`, `DB_NAME` | Optional MongoDB connection and database |
+| `MUSIC_API_URL` | Optional fallback music API |
+| `YOUTUBE_COOKIES` | Optional YouTube cookies file path |
+| `LOG_LEVEL` | Logging verbosity |
 
-The bot loads `SESSION` first, then numbered variables in numeric order. Empty values are skipped, numbered gaps are allowed, and duplicate session strings are ignored. Configure only the number of assistant accounts you need; no comma-separated list is required. Each value must be a different, valid Pyrogram user session.\n\nNever commit real bot tokens, API hashes, cookies or session strings.
+### 🤖 Multiple assistants — simple ENV setup
 
-## Run locally
+Add each assistant account as a separate environment variable:
+
+```env
+SESSION=your_first_session
+SESSION1=your_second_session
+SESSION2=your_third_session
+SESSION3=your_fourth_session
+```
+
+NoxMusic automatically reads `SESSION` first, then numbered variables in numeric order. Empty values are ignored, gaps are allowed, and duplicate session strings are skipped. You only need to add as many assistant accounts as you want to use — **no comma-separated session list is needed**.
+
+> [!IMPORTANT]
+> Every session must belong to a different Telegram user account. Keep session strings, bot tokens, API hashes and cookies private. Never commit real credentials to GitHub.
+
+## 💻 Run locally
 
 ```bash
 python -m venv .venv
@@ -80,13 +160,56 @@ pip install -r requirements.txt
 python -m noxmusic
 ```
 
-## Deployment
+## ☁️ Deployment
 
-- **Heroku:** deploy the repository, enable the `worker` process from the Procfile, and add each assistant session as a separate Config Var (`SESSION`, `SESSION1`, `SESSION2`, ...).
-- **VPS:** use the included Dockerfile. Ensure the host has network access to Telegram and FFmpeg is available; set the same environment variables on the server.
+### Heroku
+1. Deploy this repository to Heroku.
+2. Add the required environment variables in **Settings → Config Vars**.
+3. Add assistant sessions separately as `SESSION`, `SESSION1`, `SESSION2`, and so on.
+4. Enable the `worker` process from the Procfile.
 
-## Important limitations
+### VPS / Docker
+1. Clone the repository on your VPS.
+2. Configure the same environment variables.
+3. Build and run the included Dockerfile.
+4. Make sure FFmpeg is installed and the server can connect to Telegram.
 
-This repository is still under active development. Telegram video streaming behavior and real Heroku/VPS runtime verification still require a live group voice-chat test. Seek and seek-back restart the current source at the requested timestamp using FFmpeg; speed control supports audio tracks from 0.5x to 2x. Video-track speed changes are not supported. PyTgCalls playback also requires a valid assistant session and a group voice chat that the assistant is allowed to join.
+## 🧪 Tests
 
-Run `pytest` before deployment. Do not assume a GitHub commit means the bot has been runtime-tested.
+Run the automated test suite before deploying:
+
+```bash
+pip install -e . pytest
+python -m compileall -q src tests
+python -m pytest -q
+```
+
+## ⚠️ Development status
+
+NoxMusic is under active development. GitHub CI tests verify code-level behavior, but they do not replace a live Telegram group voice-chat test. In particular, verify audio/video streaming and assistant failover in your own test group before production use. Video speed changes are not supported; seek and seek-back restart the current source at the requested timestamp using FFmpeg.
+
+---
+
+## 👨‍💻 Developer / Owner
+
+<div align="center">
+
+### Made with ❤️ by the NoxMusic developer
+
+<a href="https://t.me/Noxairex">
+  <img src="https://img.shields.io/badge/Telegram-Contact%20Developer-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Contact Developer on Telegram">
+</a>
+
+**[Open Telegram Profile →](https://t.me/Noxairex)**
+
+</div>
+
+---
+
+<div align="center">
+
+**⭐ If you find NoxMusic useful, consider giving this repository a star!**
+
+<sub>© NoxMusic • Open-source project</sub>
+
+</div>
