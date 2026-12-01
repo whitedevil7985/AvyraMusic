@@ -9,7 +9,8 @@ from pytgcalls import idle
 
 from . import __version__
 from .config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, STRING_SESSIONS, LOG_LEVEL
-from .downloader import resolve_track
+from .downloader import resolve_track, resolve_telegram_audio
+import os
 from .playback import PlaybackManager
 from .queue import queues, Track
 from .storage import add_access, remove_access, has_access, get_setting, set_setting, stats as storage_stats
@@ -42,6 +43,18 @@ def start_track(chat_id: int, track: Track) -> None:
     players.play(chat_id, track)
 
 
+def cleanup_track(track: Track | None) -> None:
+    if not track or not track.cleanup_path:
+        return
+    try:
+        os.remove(track.cleanup_path)
+        os.rmdir(os.path.dirname(track.cleanup_path))
+    except FileNotFoundError:
+        pass
+    except OSError:
+        log.warning("Could not clean temporary media file: %s", track.cleanup_path)
+
+
 def handle_stream_end(chat_id: int) -> None:
     """Advance a chat queue after PyTgCalls reports that its stream ended."""
     with queues.lock(chat_id):
@@ -52,6 +65,7 @@ def handle_stream_end(chat_id: int) -> None:
                 return
             except Exception:
                 log.exception("Loop replay failed in chat %s", chat_id)
+        cleanup_track(current)
         while True:
             next_track = queues.promote_next(chat_id)
             if next_track is None:
@@ -66,6 +80,7 @@ def handle_stream_end(chat_id: int) -> None:
                 log.info("Auto-playing %s in %s", next_track.title, chat_id)
                 return
             except Exception:
+                cleanup_track(next_track)
                 log.exception("Queued track failed in chat %s: %s", chat_id, next_track.title)
 
 
@@ -98,13 +113,17 @@ def play_cmd(_, message):
     if not players.available:
         return message.reply_text("Assistant session missing. Configure <code>STRING_SESSIONS</code> first.", parse_mode="html")
     query = " ".join(message.command[1:]).strip()
-    if not query and message.reply_to_message:
-        media = message.reply_to_message.audio or message.reply_to_message.document or message.reply_to_message.video
-        if media:
-            return message.reply_text("Telegram media support is not enabled yet. Use a YouTube URL for now.")
+    replied = message.reply_to_message
+    if not query and not replied:
+        return message.reply_text("Reply to an audio file or use <code>/play song name</code>.", parse_mode="html")
     status = message.reply_text("<b>🔎 Finding your track…</b>", parse_mode="html")
+    track = None
     try:
-        track = resolve_track(query, message.from_user.id, message.from_user.first_name or "Listener")
+        requester_name = message.from_user.first_name or "Listener"
+        if not query and replied:
+            track = resolve_telegram_audio(bot, replied, message.from_user.id, requester_name)
+        else:
+            track = resolve_track(query, message.from_user.id, requester_name)
         chat_id = message.chat.id
         with queues.lock(chat_id):
             current, _ = queues.snapshot(chat_id)
@@ -122,6 +141,7 @@ def play_cmd(_, message):
                 position = queues.add(chat_id, track)
                 status.edit_text(f"<b>➕ Added to queue</b>\n{html.escape(track.title)}\nPosition: <b>{position}</b>", parse_mode="html")
     except Exception as exc:
+        cleanup_track(track)
         log.exception("Track resolution failed")
         status.edit_text(f"Couldn't find that track: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
@@ -148,14 +168,17 @@ def skip_cmd(_, message):
     chat_id = message.chat.id
     with queues.lock(chat_id):
         next_track = queues.peek_next(chat_id)
+        current = queues.current(chat_id)
         try:
             if next_track:
                 start_track(chat_id, next_track)
                 queues.promote_next(chat_id)
+                cleanup_track(current)
                 message.reply_text(f"⏭️ Skipped. Now playing: <b>{html.escape(next_track.title)}</b>", parse_mode="html")
             else:
                 players.leave(chat_id)
                 queues.clear(chat_id)
+                cleanup_track(current)
                 message.reply_text("⏹️ Queue finished. Left the voice chat.")
         except Exception as exc:
             message.reply_text(f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
@@ -189,8 +212,12 @@ def stop_cmd(_, message):
         return message.reply_text("Only group admins can stop playback.")
     chat_id = message.chat.id
     try:
+        current, pending = queues.snapshot(chat_id)
         players.leave(chat_id)
         queues.clear(chat_id)
+        cleanup_track(current)
+        for item in pending:
+            cleanup_track(item)
         message.reply_text("⏹️ Playback stopped and queue cleared.")
     except Exception as exc:
         message.reply_text(f"Stop failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
@@ -205,6 +232,7 @@ def remove_cmd(_, message):
     try:
         position = int(message.command[1]) if len(message.command) > 1 else 0
         track = queues.remove_at(message.chat.id, position)
+        cleanup_track(track)
         message.reply_text(f"🗑 Removed: <b>{html.escape(track.title)}</b>", parse_mode="html")
     except (ValueError, IndexError) as exc:
         message.reply_text(f"Remove failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
@@ -226,7 +254,10 @@ def move_cmd(_, message):
 def clear_queue_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
         return message.reply_text("Only group admins can clear the queue.")
+    _, pending = queues.snapshot(message.chat.id)
     count = queues.clear_pending(message.chat.id)
+    for track in pending:
+        cleanup_track(track)
     message.reply_text(f"🧹 Cleared {count} pending track(s). Current playback continues.")
 
 
