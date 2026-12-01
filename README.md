@@ -12,7 +12,8 @@ NoxMusic is an independent implementation inspired by the feature set and workfl
 - Group playback with per-chat queue isolation.
 - Automatic next-track advancement on PyTgCalls stream-end events.
 - Multiple assistant sessions with least-active selection and retry/failover.
-- Queue commands: `/play`, `/fplay` (replace current playback and clear pending queue), `/vplay`, `/fvplay`, `/queue`, `/skip`, `/remove`, `/move`, `/clear`.
+- Queue commands: `/play`, `/fplay` (admin-only force play; replaces current playback and clears pending queue), `/vplay`, `/fvplay`, `/queue`, `/skip`, `/remove`, `/move`, `/clear`.
+- Utility commands: `/help`, `/id`, `/ping`, `/stats`.
 - Replied Telegram audio/voice/audio-document playback with temporary-file cleanup.
 - Owner-only `/broadcast` to users who have previously started the bot; supports text and copying a replied message or media.
 - `/lang en|hi` stores a per-group language preference; full translated response catalog is not yet implemented.
