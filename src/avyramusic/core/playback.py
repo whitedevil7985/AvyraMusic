@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import asyncio
+import inspect
 import logging
+import threading
+from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import dataclass
 from threading import RLock
 from typing import Callable
@@ -22,7 +26,7 @@ class AssistantPlayer:
 
 
 class PlaybackManager:
-    """Owns isolated PyTgCalls instances and assigns each chat to one assistant."""
+    """Own assistant clients and PyTgCalls on one dedicated asyncio loop."""
 
     def __init__(self, api_id: int, api_hash: str, sessions: list[str]) -> None:
         self.players: list[AssistantPlayer] = []
@@ -31,7 +35,31 @@ class PlaybackManager:
         self._on_end: Callable[[int], None] | None = None
         self._seek_offsets: dict[int, int] = {}
         self._speeds: dict[int, float] = {}
+        self._loop = asyncio.new_event_loop()
+        self._loop_ready = threading.Event()
+        self._loop_thread = threading.Thread(
+            target=self._run_loop,
+            name="avyra-pytgcalls-loop",
+            daemon=True,
+        )
+        self._loop_thread.start()
+        if not self._loop_ready.wait(timeout=10):
+            raise RuntimeError("PyTgCalls event loop did not start")
+        self.players = self._submit(self._build_players(api_id, api_hash, sessions))
 
+    def _run_loop(self) -> None:
+        asyncio.set_event_loop(self._loop)
+        self._loop_ready.set()
+        self._loop.run_forever()
+        pending = asyncio.all_tasks(self._loop)
+        for task in pending:
+            task.cancel()
+        if pending:
+            self._loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+        self._loop.close()
+
+    async def _build_players(self, api_id: int, api_hash: str, sessions: list[str]) -> list[AssistantPlayer]:
+        players: list[AssistantPlayer] = []
         for index, session in enumerate(sessions, start=1):
             client = Client(
                 f"avyramusic_assistant_{index}",
@@ -41,17 +69,47 @@ class PlaybackManager:
             )
             calls = PyTgCalls(client)
             player = AssistantPlayer(client, calls, set())
-            self.players.append(player)
+            players.append(player)
 
             @calls.on_update(call_filters.stream_end())
             async def stream_ended(_, update, player_ref=player):
                 chat_id = getattr(update, "chat_id", None)
-                if chat_id is not None:
-                    log.info("Stream ended: chat=%s assistant=%s", chat_id, player_ref.client.name)
-                    callback = self._on_end
-                    # Ignore late end events from an assistant that no longer owns this chat.
-                    if callback and self._chat_player.get(chat_id) is player_ref:
-                        callback(chat_id)
+                if chat_id is None:
+                    return
+                log.info(
+                    "Stream ended: chat=%s assistant=%s",
+                    chat_id,
+                    player_ref.client.name,
+                )
+                callback = self._on_end
+                # Queue handling is synchronous; run it outside the PyTgCalls loop.
+                if callback and self._chat_player.get(chat_id) is player_ref:
+                    threading.Thread(
+                        target=callback,
+                        args=(chat_id,),
+                        name=f"avyra-stream-end-{chat_id}",
+                        daemon=True,
+                    ).start()
+        return players
+
+    def _submit(self, coroutine, timeout: float = 120):
+        if not self._loop.is_running():
+            coroutine.close()
+            raise RuntimeError("PyTgCalls event loop is not running")
+        future = asyncio.run_coroutine_threadsafe(coroutine, self._loop)
+        try:
+            return future.result(timeout=timeout)
+        except FutureTimeoutError:
+            future.cancel()
+            raise TimeoutError("Timed out waiting for the PyTgCalls event loop")
+
+    @staticmethod
+    async def _invoke(target, method_name: str, *args):
+        method = getattr(target, method_name)
+        result = method(*args)
+        if inspect.isawaitable(result):
+            return await result
+        return result
 
     @property
     def available(self) -> bool:
@@ -60,14 +118,14 @@ class PlaybackManager:
     def set_end_callback(self, callback: Callable[[int], None]) -> None:
         self._on_end = callback
 
-    def start(self) -> None:
+    async def _start_all(self) -> None:
         started: list[AssistantPlayer] = []
         try:
             for player in self.players:
-                player.client.start()
+                await self._invoke(player.client, "start")
                 started.append(player)
-                player.calls.start()
-                account = player.client.get_me()
+                await self._invoke(player.calls, "start")
+                account = await self._invoke(player.client, "get_me")
                 username = f"@{account.username}" if account.username else account.first_name
                 log.info(
                     "Assistant started successfully: %s | %s | user_id=%s",
@@ -79,34 +137,47 @@ class PlaybackManager:
             log.exception("Assistant startup failed; rolling back started assistants")
             for player in reversed(started):
                 try:
-                    player.calls.stop()
+                    await self._invoke(player.calls, "stop")
                 except Exception:
-                    pass
+                    log.exception("Could not stop PyTgCalls during startup rollback")
                 try:
-                    player.client.stop()
+                    await self._invoke(player.client, "stop")
                 except Exception:
-                    pass
+                    log.exception("Could not stop assistant during startup rollback")
             raise
 
-    def stop(self) -> None:
+    def start(self) -> None:
+        if self.players:
+            self._submit(self._start_all())
+
+    async def _stop_all(self) -> None:
         for player in reversed(self.players):
             try:
-                player.calls.stop()
+                await self._invoke(player.calls, "stop")
             except Exception:
                 log.exception("Failed to stop PyTgCalls for %s", player.client.name)
             try:
-                player.client.stop()
+                await self._invoke(player.client, "stop")
             except Exception:
                 log.exception("Failed to stop assistant %s", player.client.name)
 
+    def stop(self) -> None:
+        try:
+            if self._loop.is_running():
+                self._submit(self._stop_all())
+        finally:
+            if self._loop.is_running():
+                self._loop.call_soon_threadsafe(self._loop.stop)
+            if self._loop_thread.is_alive() and threading.current_thread() is not self._loop_thread:
+                self._loop_thread.join(timeout=10)
+
     def assistant_label(self, chat_id: int) -> str | None:
-        """Return the Telegram identity of the assistant assigned to a chat."""
         with self._lock:
             player = self._chat_player.get(chat_id)
             if player is None:
                 return None
             try:
-                account = player.client.get_me()
+                account = self._submit(self._invoke(player.client, "get_me"))
                 return f"@{account.username}" if account.username else account.first_name
             except Exception:
                 log.debug("Could not resolve assistant identity for chat %s", chat_id, exc_info=True)
@@ -118,6 +189,12 @@ class PlaybackManager:
         if assigned:
             return [assigned] + [item for item in ordered if item is not assigned]
         return ordered
+
+    async def _play_on(self, player: AssistantPlayer, chat_id: int, stream) -> None:
+        await self._invoke(player.calls, "play", chat_id, stream)
+
+    async def _leave_on(self, player: AssistantPlayer, chat_id: int) -> None:
+        await self._invoke(player.calls, "leave_call", chat_id)
 
     def play(self, chat_id: int, track: Track) -> None:
         if not self.players:
@@ -137,11 +214,11 @@ class PlaybackManager:
                         )
                     else:
                         stream = track.url
-                    player.calls.play(chat_id, stream)
+                    self._submit(self._play_on(player, chat_id, stream))
                     previous = self._chat_player.get(chat_id)
                     if previous and previous is not player:
                         try:
-                            previous.calls.leave_call(chat_id)
+                            self._submit(self._leave_on(previous, chat_id))
                         except Exception:
                             log.warning(
                                 "Could not release chat %s from previous assistant %s",
@@ -157,7 +234,13 @@ class PlaybackManager:
                     return
                 except Exception as exc:
                     last_error = exc
-                    log.warning("Assistant %s could not play chat %s: %s", player.client.name, chat_id, exc)
+                    log.warning(
+                        "Assistant %s could not play chat %s: %s",
+                        player.client.name,
+                        chat_id,
+                        exc,
+                        exc_info=True,
+                    )
             raise RuntimeError(f"All configured assistants failed: {last_error}")
 
     def _audio_stream(self, track: Track, offset: int, speed: float = 1.0) -> MediaStream:
@@ -181,7 +264,7 @@ class PlaybackManager:
             stream = MediaStream(track.url, headers=track.headers, ffmpeg_parameters=f"--start -ss {offset}")
         else:
             stream = self._audio_stream(track, offset, self._speeds.get(chat_id, 1.0))
-        player.calls.play(chat_id, stream)
+        self._submit(self._play_on(player, chat_id, stream))
         self._seek_offsets[chat_id] = offset
 
     def set_speed(self, chat_id: int, track: Track, speed: float) -> None:
@@ -191,24 +274,26 @@ class PlaybackManager:
         if player is None:
             raise RuntimeError("No AvyraMusic assistant is currently assigned to this chat.")
         offset = self._seek_offsets.get(chat_id, 0)
-        player.calls.play(chat_id, self._audio_stream(track, offset, speed))
+        self._submit(self._play_on(player, chat_id, self._audio_stream(track, offset, speed)))
         self._speeds[chat_id] = speed
+
+    async def _get_time(self, player: AssistantPlayer, chat_id: int):
+        return await self._invoke(player.calls, "time", chat_id)
 
     def current_time(self, chat_id: int) -> int:
         player = self._chat_player.get(chat_id)
         if player is None:
             raise RuntimeError("No AvyraMusic assistant is currently assigned to this chat.")
-        elapsed = player.calls.time(chat_id)
+        elapsed = self._submit(self._get_time(player, chat_id))
         return self._seek_offsets.get(chat_id, 0) + int((elapsed or 0) * self._speeds.get(chat_id, 1.0))
 
     def call_action(self, chat_id: int, action: str, *args) -> None:
         player = self._chat_player.get(chat_id)
         if player is None:
             raise RuntimeError("No AvyraMusic assistant is currently assigned to this chat.")
-        method = getattr(player.calls, action, None)
-        if not callable(method):
+        if not callable(getattr(player.calls, action, None)):
             raise RuntimeError(f"PyTgCalls does not support {action}.")
-        method(chat_id, *args)
+        self._submit(self._invoke(player.calls, action, chat_id, *args))
 
     def leave(self, chat_id: int) -> None:
         with self._lock:
@@ -216,7 +301,7 @@ class PlaybackManager:
             if player is None:
                 return
             try:
-                player.calls.leave_call(chat_id)
+                self._submit(self._leave_on(player, chat_id))
             finally:
                 player.active_chats.discard(chat_id)
                 self._chat_player.pop(chat_id, None)
