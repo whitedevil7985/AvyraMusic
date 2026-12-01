@@ -1,6 +1,6 @@
 """Track search, playback requests and queue editing commands."""
 from ._common import *
-from ..core.runtime import notify_track_started
+from ..core.runtime import notify_track_started, handle_stream_end
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LinkPreviewOptions
 from pyrogram.enums import ParseMode
 
@@ -77,6 +77,16 @@ def track_control_callback(_, query):
             next_track = queues.peek_next(chat_id)
             current = queues.current(chat_id)
             if next_track is None:
+                if current and get_setting(f"autoplay:{chat_id}", False):
+                    # Reuse the normal stream-end path to start a recommendation.
+                    handle_stream_end(chat_id)
+                    query.answer("⏭️ Finding the next song with autoplay…")
+                    msg.edit_text(
+                        "🔄 <b>Autoplay is finding your next song…</b>",
+                        parse_mode="html",
+                        reply_markup=_playing_keyboard(chat_id),
+                    )
+                    return
                 players.leave(chat_id)
                 queues.clear(chat_id)
                 cleanup_track(current)
@@ -253,10 +263,14 @@ def skip_cmd(_, message):
                     link_preview_options=LinkPreviewOptions(is_disabled=True),
                 )
             else:
-                players.leave(chat_id)
-                queues.clear(chat_id)
-                cleanup_track(current)
-                send_reply(message, "⏹️ Queue finished. Left the voice chat.")
+                if current and get_setting(f"autoplay:{chat_id}", False):
+                    handle_stream_end(chat_id)
+                    send_reply(message, "🔄 Autoplay is finding your next song…")
+                else:
+                    players.leave(chat_id)
+                    queues.clear(chat_id)
+                    cleanup_track(current)
+                    send_reply(message, "⏹️ Queue finished. Left the voice chat.")
         except Exception as exc:
             send_reply(message, f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
