@@ -145,12 +145,13 @@ class PlaybackManager:
         player = self._chat_player.get(chat_id)
         if player is None:
             raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
-        stream = MediaStream(
-            track.url,
-            ffmpeg_parameters=f"--start -ss {max(0, int(seconds))}",
-        )
+        offset = max(0, int(seconds))
+        if track.is_video:
+            stream = MediaStream(track.url, ffmpeg_parameters=f"--start -ss {offset}")
+        else:
+            stream = self._audio_stream(track, offset, self._speeds.get(chat_id, 1.0))
         player.calls.play(chat_id, stream)
-        self._seek_offsets[chat_id] = max(0, int(seconds))
+        self._seek_offsets[chat_id] = offset
 
     def set_speed(self, chat_id: int, track: Track, speed: float) -> None:
         if track.is_video:
