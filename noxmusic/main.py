@@ -84,7 +84,6 @@ def play_cmd(_, message):
         with queues.lock(chat_id):
             current, pending = queues.snapshot(chat_id)
             if current is None:
-                queues.start_next(chat_id) if False else None
                 try:
                     start_track(chat_id, track)
                     # Set current only after the call adapter accepts the stream.
@@ -121,11 +120,13 @@ def skip_cmd(_, message):
         return message.reply_text("Only group admins can skip tracks.")
     chat_id = message.chat.id
     with queues.lock(chat_id):
-        next_track = queues.skip_pending(chat_id)
+        next_track = queues.peek_next(chat_id)
         try:
             if next_track:
                 start_track(chat_id, next_track)
-                message.reply_text(f"⏭️ Skipped. Now playing: <b>{next_track.title}</b>", parse_mode="html")
+                queues.promote_next(chat_id)
+                safe_title = next_track.title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                message.reply_text(f"⏭️ Skipped. Now playing: <b>{safe_title}</b>", parse_mode="html")
             else:
                 invoke_call(("leave_call", "stop", "stop_stream"), chat_id)
                 message.reply_text("⏹️ Queue finished. Left the voice chat.")
