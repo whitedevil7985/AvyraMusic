@@ -105,8 +105,10 @@ AvyraMusic/
 │   └── __main__.py          # python -m avyramusic entry point
 ├── tests/                   # Automated tests
 ├── .env.example             # Environment variable template
-├── Dockerfile               # VPS/container deployment
-├── Procfile                 # Heroku worker process
+├── Dockerfile               # Docker image for Heroku and VPS
+├── heroku.yml               # Heroku Docker build and worker process
+├── app.json                 # Heroku app setup and Config Vars
+├── Procfile                 # Buildpack-based Heroku worker fallback
 ├── pyproject.toml           # Python build and test configuration
 ├── setup.py                 # Package installation metadata
 └── requirements.txt         # Runtime dependencies
@@ -162,11 +164,14 @@ python -m avyramusic
 
 ## ☁️ Deployment
 
-### Heroku
-1. Deploy this repository to Heroku.
-2. Add the required environment variables in **Settings → Config Vars**.
-3. Add assistant sessions separately as `SESSION`, `SESSION1`, `SESSION2`, and so on.
-4. Enable the `worker` process from the Procfile.
+### Heroku (Docker)
+1. Create a Heroku app and set its stack to **container** (or use the app manifest when provisioning).
+2. Deploy the `main` branch; Heroku reads `heroku.yml` and builds the `worker` image from `Dockerfile`.
+3. Set the required Config Vars in **Settings → Config Vars**: `API_ID`, `API_HASH`, `BOT_TOKEN`, `OWNER_ID`, and `SESSION`.
+4. Add more assistant sessions as `SESSION1`, `SESSION2`, `SESSION3`, and so on. Optional MongoDB and music API settings can also be added there.
+5. Scale the `worker` process to `1` or more as needed. A worker dyno is a paid Heroku resource, so choose a plan that suits your budget.
+
+> **Note:** For Docker deployments, `heroku.yml` controls the build and run process; the `Procfile` remains as a fallback for buildpack-based deployments.
 
 ### VPS / Docker
 1. Clone the repository on your VPS.
