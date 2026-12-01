@@ -15,6 +15,7 @@ from .playback import PlaybackManager
 from .queue import queues, Track
 from .storage import add_access, remove_access, has_access, get_setting, set_setting, stats as storage_stats, register_user, get_users
 from .i18n import translate
+from .timeutils import parse_timestamp, format_timestamp
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 log = logging.getLogger("noxmusic")
@@ -235,31 +236,6 @@ def skip_cmd(_, message):
                 send_reply(message, "⏹️ Queue finished. Left the voice chat.")
         except Exception as exc:
             send_reply(message, f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
-
-
-def parse_timestamp(value: str) -> int:
-    parts = value.strip().split(":")
-    if not 1 <= len(parts) <= 3 or any(not part.isdigit() for part in parts):
-        raise ValueError("Use seconds, MM:SS, or HH:MM:SS.")
-    numbers = [int(part) for part in parts]
-    if len(numbers) == 1:
-        total = numbers[0]
-    elif len(numbers) == 2:
-        if numbers[1] >= 60:
-            raise ValueError("Seconds must be below 60.")
-        total = numbers[0] * 60 + numbers[1]
-    else:
-        if numbers[1] >= 60 or numbers[2] >= 60:
-            raise ValueError("Minutes and seconds must be below 60.")
-        total = numbers[0] * 3600 + numbers[1] * 60 + numbers[2]
-    return total
-
-
-def format_timestamp(seconds: int) -> str:
-    seconds = max(0, int(seconds))
-    hours, remainder = divmod(seconds, 3600)
-    minutes, secs = divmod(remainder, 60)
-    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
 
 
 @bot.on_message(filters.command("seek") & filters.group)
