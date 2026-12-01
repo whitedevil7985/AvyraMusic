@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import logging
+from threading import RLock
+from typing import Any
+
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+
+from .config import MONGO_DB_URI, DB_NAME
+
+log = logging.getLogger("noxmusic.storage")
+_lock = RLock()
+_memory: dict[str, Any] = {
+    "sudo": set(),
+    "auth": set(),
+    "settings": {},
+}
+_db = None
+if MONGO_DB_URI:
+    try:
+        _client = MongoClient(MONGO_DB_URI, serverSelectionTimeoutMS=3000)
+        _client.admin.command("ping")
+        _db = _client[DB_NAME]
+        log.info("MongoDB connected: %s", DB_NAME)
+    except PyMongoError:
+        log.exception("MongoDB unavailable; using process-local fallback storage")
+
+
+def _ids(kind: str) -> set[int]:
+    if _db is None:
+        return set(_memory[kind])
+    try:
+        return {int(item["user_id"]) for item in _db[kind].find({}, {"user_id": 1})}
+    except (PyMongoError, KeyError, TypeError, ValueError):
+        log.exception("Could not read %s list", kind)
+        return set(_memory[kind])
+
+
+def has_access(kind: str, user_id: int) -> bool:
+    if _db is None:
+        return user_id in _memory[kind]
+    try:
+        return _db[kind].find_one({"user_id": int(user_id)}, {"_id": 1}) is not None
+    except PyMongoError:
+        log.exception("Could not check %s access", kind)
+        return user_id in _memory[kind]
+
+
+def add_access(kind: str, user_id: int) -> None:
+    if kind not in ("sudo", "auth"):
+        raise ValueError("Unsupported access list")
+    with _lock:
+        if _db is None:
+            _memory[kind].add(int(user_id))
+            return
+        try:
+            _db[kind].update_one({"user_id": int(user_id)}, {"$set": {"user_id": int(user_id)}}, upsert=True)
+        except PyMongoError:
+            log.exception("Could not persist %s user", kind)
+            _memory[kind].add(int(user_id))
+
+
+def remove_access(kind: str, user_id: int) -> None:
+    if kind not in ("sudo", "auth"):
+        raise ValueError("Unsupported access list")
+    with _lock:
+        if _db is None:
+            _memory[kind].discard(int(user_id))
+            return
+        try:
+            _db[kind].delete_one({"user_id": int(user_id)})
+        except PyMongoError:
+            log.exception("Could not remove %s user", kind)
+            _memory[kind].discard(int(user_id))
+
+
+def get_setting(key: str, default: Any = None) -> Any:
+    if _db is None:
+        return _memory["settings"].get(key, default)
+    try:
+        doc = _db.settings.find_one({"key": key}, {"value": 1})
+        return doc.get("value", default) if doc else default
+    except PyMongoError:
+        log.exception("Could not read setting %s", key)
+        return _memory["settings"].get(key, default)
+
+
+def set_setting(key: str, value: Any) -> None:
+    with _lock:
+        _memory["settings"][key] = value
+        if _db is not None:
+            try:
+                _db.settings.update_one({"key": key}, {"$set": {"value": value}}, upsert=True)
+            except PyMongoError:
+                log.exception("Could not persist setting %s", key)
+
+
+def stats() -> dict[str, int]:
+    result = {"sudo": len(_ids("sudo")), "auth": len(_ids("auth"))}
+    if _db is not None:
+        try:
+            result["settings"] = _db.settings.count_documents({})
+        except PyMongoError:
+            result["settings"] = len(_memory["settings"])
+    else:
+        result["settings"] = len(_memory["settings"])
+    return result
