@@ -131,10 +131,16 @@ def play_cmd(_, message):
             track = resolve_track(query, message.from_user.id, requester_name)
         chat_id = message.chat.id
         with queues.lock(chat_id):
-            current, _ = queues.snapshot(chat_id)
-            if current is None:
+            current, pending = queues.snapshot(chat_id)
+            force = message.command[0].lower() in ("fplay", "fvplay")
+            if current is None or force:
                 try:
                     start_track(chat_id, track)
+                    if force:
+                        queues.clear(chat_id)
+                        cleanup_track(current)
+                        for queued in pending:
+                            cleanup_track(queued)
                     queues.set_current(chat_id, track)
                     status.edit_text(
                         f"<b>▶️ Now Playing</b>\n{html.escape(track.title)}\n\nRequested by {mention(message.from_user)}",
@@ -436,16 +442,18 @@ def broadcast_cmd(_, message):
     if not message.from_user or message.from_user.id != OWNER_ID:
         return message.reply_text("This command is owner-only.")
     body = " ".join(message.command[1:]).strip()
-    if not body and message.reply_to_message:
-        body = message.reply_to_message.text or message.reply_to_message.caption or ""
-    if not body:
-        return message.reply_text("Usage: /broadcast your message (or reply to a message).")
+    source = message.reply_to_message if not body else None
+    if not body and source is None:
+        return message.reply_text("Usage: /broadcast your message (or reply to any message/media).")
     users = get_users()
-    sent = failed = 0
     status = message.reply_text(f"📢 Broadcasting to {len(users)} registered users…")
+    sent = failed = 0
     for user_id in users:
         try:
-            bot.send_message(user_id, body, disable_web_page_preview=True)
+            if source is not None:
+                bot.copy_message(chat_id=user_id, from_chat_id=source.chat.id, message_id=source.id)
+            else:
+                bot.send_message(user_id, body, disable_web_page_preview=True)
             sent += 1
         except Exception as exc:
             failed += 1
