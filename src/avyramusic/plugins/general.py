@@ -16,22 +16,82 @@ START_TEXT = (
 )
 
 HELP_TEXT = (
-    "╭━━━〔 <b>🎛️ AVYRAMUSIC HELP</b> 〕━━━╮\n\n"
-    "<b>🎵 Music & Queue</b>\n"
-    "• <code>/play</code> — Play a song or add it to queue\n"
-    "• <code>/fplay</code> — Force play\n"
-    "• <code>/vplay</code> — Play video\n"
-    "• <code>/queue</code> — View upcoming tracks\n"
-    "• <code>/skip</code> — Skip current track\n"
-    "• <code>/remove</code>, <code>/move</code>, <code>/clear</code>\n\n"
-    "<b>⏯️ Playback Controls</b>\n"
-    "• <code>/pause</code> · <code>/resume</code> · <code>/stop</code>\n"
-    "• <code>/loop</code> · <code>/seek</code> · <code>/seekback</code>\n"
-    "• <code>/volume</code> · <code>/mute</code> · <code>/unmute</code>\n\n"
-    "<b>⚙️ Settings</b>\n"
-    "• <code>/playmode</code> · <code>/adminmode</code> · <code>/lang</code>\n\n"
-    "<i>Tip: Reply to an audio or voice message with</i> <code>/play</code>."
+    "<b>📚 AvyraMusic — Help Menu</b>\\n\\n"
+    "Browse commands by category using the buttons below.\\n"
+    "🌍 <b>Public</b> — commands available to users.\\n"
+    "🛠 <b>Admin</b> — group playback and settings controls.\\n"
+    "⚡ <b>Sudo</b> — bot monitoring and management.\\n"
+    "👑 <b>Owner</b> — restricted bot administration.\\n\\n"
+    "<i>Tip: use /help command for command details. Need help? Contact Support.</i>"
 )
+
+HELP_PAGES = {
+    "public": (
+        "<b>🌍 Public Commands</b>\\n\\n"
+        "<b>🎵 Music & Queue</b>\\n"
+        "• <code>/play</code> — Play a song or add it to queue\\n"
+        "• <code>/fplay</code> — Force play\\n"
+        "• <code>/vplay</code> — Play video\\n"
+        "• <code>/fvplay</code> — Force video play\\n"
+        "• <code>/queue</code> — View the queue\\n"
+        "• <code>/skip</code> — Skip current track\\n"
+        "• <code>/remove</code> — Remove a queued track\\n"
+        "• <code>/move</code> — Move a queued track\\n"
+        "• <code>/clear</code> — Clear the queue\\n\\n"
+        "<b>⏯ Playback</b>\\n"
+        "• <code>/pause</code> · <code>/resume</code> · <code>/stop</code>\\n"
+        "• <code>/loop</code> · <code>/seek</code> · <code>/seekback</code>\\n"
+        "• <code>/speed</code> · <code>/time</code> · <code>/volume</code>\\n"
+        "• <code>/mute</code> · <code>/unmute</code>"
+    ),
+    "admins": (
+        "<b>🛠 Admin Commands</b>\\n\\n"
+        "<i>Group administrators and authorized users can manage playback and group settings.</i>\\n\\n"
+        "• <code>/adminmode</code> — Set who can use music commands\\n"
+        "• <code>/playmode</code> — Change playback mode\\n"
+        "• <code>/lang</code> — Change bot language\\n"
+        "• <code>/addauth</code> — Authorize a user\\n"
+        "• <code>/delauth</code> — Revoke an authorized user"
+    ),
+    "sudoers": (
+        "<b>⚡ Sudo Commands</b>\\n\\n"
+        "<i>Bot-wide tools for trusted sudo users.</i>\\n\\n"
+        "• <code>/ac</code> — List active voice chats\\n"
+        "• <code>/stats</code> — View bot statistics\\n"
+        "• <code>/broadcast</code> — Broadcast a message (access restricted)"
+    ),
+    "owner": (
+        "<b>👑 Owner Commands</b>\\n\\n"
+        "<i>Restricted bot administration.</i>\\n\\n"
+        "• <code>/addsudo</code> — Grant sudo access\\n"
+        "• <code>/delsudo</code> — Revoke sudo access\\n"
+        "• <code>/maintenance</code> — Toggle maintenance mode"
+    ),
+}
+
+def _help_keyboard(page=None):
+    if page:
+        rows = [
+            [InlineKeyboardButton("⬅️ Back", callback_data="avyra_help")],
+            [InlineKeyboardButton("🏠 Home", callback_data="avyra_home")],
+        ]
+    else:
+        rows = [
+            [
+                InlineKeyboardButton("🛠 Admins", callback_data="avyra_help:admins"),
+                InlineKeyboardButton("🌍 Public", callback_data="avyra_help:public"),
+            ],
+            [
+                InlineKeyboardButton("👑 Owner", callback_data="avyra_help:owner"),
+                InlineKeyboardButton("⚡ Sudoers", callback_data="avyra_help:sudoers"),
+            ],
+            [InlineKeyboardButton("⬅️ Back to Welcome", callback_data="avyra_home")],
+            [
+                InlineKeyboardButton("📢 Updates", url="https://t.me/AvyraUpdates"),
+                InlineKeyboardButton("💬 Support", url="https://t.me/AvyraNetwork"),
+            ],
+        ]
+    return InlineKeyboardMarkup(rows)
 
 @bot.on_message(filters.command("start") & filters.private)
 def start_cmd(client, message):
@@ -51,16 +111,16 @@ def start_cmd(client, message):
     send_reply(message, START_TEXT.format(name=name, version=__version__), parse_mode="html", reply_markup=keyboard)
 
 
-@bot.on_callback_query(filters.regex("^avyra_help$"))
+@bot.on_callback_query(filters.regex("^avyra_help(?::(admins|public|owner|sudoers))?$"))
 def start_help_callback(_, query):
     query.answer()
+    data = query.data.split(":", 1)
+    page = data[1] if len(data) > 1 else None
+    text = HELP_PAGES.get(page, HELP_TEXT) if page else HELP_TEXT
     query.message.edit_text(
-        HELP_TEXT,
+        text,
         parse_mode="html",
-        reply_markup=InlineKeyboardMarkup([
-            [InlineKeyboardButton("⬅️ Back to Welcome", callback_data="avyra_home")],
-            [InlineKeyboardButton("➕ Add to Group", url=f"https://t.me/{bot.get_me().username}?startgroup=true")],
-        ]),
+        reply_markup=_help_keyboard(page),
     )
 
 
@@ -87,7 +147,7 @@ def start_home_callback(client, query):
 
 @bot.on_message(filters.command(["help", "commands"]))
 def help_cmd(_, message):
-    send_reply(message, HELP_TEXT, parse_mode="html")
+    send_reply(message, HELP_TEXT, parse_mode="html", reply_markup=_help_keyboard())
 
 
 @bot.on_message(filters.command("id"))
