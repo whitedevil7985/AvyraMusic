@@ -219,15 +219,18 @@ def _search_youtube_video(query: str) -> dict | None:
                         "webpage_url": "https://www.youtube.com/watch?v=" + video_id,
                     }
         except (requests.RequestException, ValueError, TypeError) as exc:
-            log.debug("YouTube search instance %s failed: %s", instance, type(exc).__name__)
+            log.warning("YouTube search instance %s failed: %s", instance, type(exc).__name__)
+    log.warning("All alternate YouTube search instances failed for query: %s", query[:120])
     return None
 
 
 def _resolve_search_with_ananya(query: str, requester_id: int, requester_name: str, video: bool = False) -> Track | None:
     if not ANANYA_API_KEY:
+        log.error("ANANYA_API_KEY is missing; search-to-Ananya playback is disabled")
         return None
     result = _search_youtube_video(query)
     if not result:
+        log.error("Alternate YouTube search returned no result for query: %s", query[:120])
         return None
     track = _download_ananya_track(
         result["id"],
@@ -239,7 +242,9 @@ def _resolve_search_with_ananya(query: str, requester_id: int, requester_name: s
         video=video,
     )
     if track:
-        log.info("Resolved search query through Invidious + Ananya: video_id=%s", result["id"])
+        log.info("Resolved search query through alternate search + Ananya: video_id=%s", result["id"])
+    else:
+        log.error("Ananya API could not download search result video_id=%s; check API URL/key and API service logs", result["id"])
     return track
 
 
