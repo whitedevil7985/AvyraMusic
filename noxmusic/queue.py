@@ -36,6 +36,13 @@ class ChatQueue:
             self._current[chat_id] = self._pending[chat_id].popleft()
             return self._current[chat_id]
 
+    def set_current(self, chat_id: int, track: Track | None) -> None:
+        with self.lock(chat_id):
+            if track is None:
+                self._current.pop(chat_id, None)
+            else:
+                self._current[chat_id] = track
+
     def current(self, chat_id: int) -> Track | None:
         with self.lock(chat_id):
             return self._current.get(chat_id)
