@@ -70,6 +70,30 @@ class ChatQueue:
             self._current[chat_id] = self._pending[chat_id].popleft()
             return self._current[chat_id]
 
+    def remove_at(self, chat_id: int, position: int) -> Track:
+        with self.lock(chat_id):
+            if position < 1 or position > len(self._pending[chat_id]):
+                raise IndexError("Queue position is out of range")
+            items = list(self._pending[chat_id])
+            removed = items.pop(position - 1)
+            self._pending[chat_id] = deque(items)
+            return removed
+
+    def move(self, chat_id: int, source: int, target: int) -> None:
+        with self.lock(chat_id):
+            items = list(self._pending[chat_id])
+            if source < 1 or source > len(items) or target < 1 or target > len(items):
+                raise IndexError("Queue position is out of range")
+            item = items.pop(source - 1)
+            items.insert(target - 1, item)
+            self._pending[chat_id] = deque(items)
+
+    def clear_pending(self, chat_id: int) -> int:
+        with self.lock(chat_id):
+            count = len(self._pending[chat_id])
+            self._pending[chat_id].clear()
+            return count
+
     def skip_pending(self, chat_id: int, count: int = 1) -> Track | None:
         with self.lock(chat_id):
             for _ in range(max(0, count - 1)):
