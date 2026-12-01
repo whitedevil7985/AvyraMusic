@@ -201,11 +201,11 @@ AvyraMusic is under active development. GitHub CI tests verify code-level behavi
 
 ### Made with ❤️ by the AvyraMusic developer
 
-<a href="https://t.me/Noxairex">
+<a href="https://t.me/Vyraenix">
   <img src="https://img.shields.io/badge/Telegram-Contact%20Developer-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Contact Developer on Telegram">
 </a>
 
-**[Open Telegram Profile →](https://t.me/Noxairex)**
+**[Open Telegram Profile →](https://t.me/Vyraenix)**
 
 </div>
 
