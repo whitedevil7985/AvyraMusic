@@ -13,7 +13,7 @@ from .downloader import resolve_track, resolve_telegram_audio
 import os
 from .playback import PlaybackManager
 from .queue import queues, Track
-from .storage import add_access, remove_access, has_access, get_setting, set_setting, stats as storage_stats
+from .storage import add_access, remove_access, has_access, get_setting, set_setting, stats as storage_stats, register_user, get_users
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 log = logging.getLogger("noxmusic")
@@ -89,6 +89,8 @@ players.set_end_callback(handle_stream_end)
 
 @bot.on_message(filters.command("start") & filters.private)
 def start_cmd(_, message):
+    if message.from_user:
+        register_user(message.from_user.id)
     message.reply_text(
         "<b>🎧 NoxMusic</b>\n\nYour group voice-chat music companion.\n\n"
         "Add me and an assistant account to your group, start a voice chat, then use <code>/play song name</code>.\n\n"
@@ -409,3 +411,40 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+@bot.on_message(filters.command("lang") & filters.group)
+def lang_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins can change the language.")
+    value = message.command[1].lower() if len(message.command) > 1 else "status"
+    if value in ("en", "english"):
+        set_setting(f"language:{message.chat.id}", "en")
+    elif value in ("hi", "hindi"):
+        set_setting(f"language:{message.chat.id}", "hi")
+    elif value != "status":
+        return message.reply_text("Usage: /lang en|hi")
+    current = get_setting(f"language:{message.chat.id}", "en")
+    message.reply_text(f"🌐 Group language: <b>{'Hindi' if current == 'hi' else 'English'}</b>", parse_mode="html")
+
+
+@bot.on_message(filters.command("broadcast") & filters.private)
+def broadcast_cmd(_, message):
+    if not message.from_user or message.from_user.id != OWNER_ID:
+        return message.reply_text("This command is owner-only.")
+    body = " ".join(message.command[1:]).strip()
+    if not body and message.reply_to_message:
+        body = message.reply_to_message.text or message.reply_to_message.caption or ""
+    if not body:
+        return message.reply_text("Usage: /broadcast your message (or reply to a message).")
+    users = get_users()
+    sent = failed = 0
+    status = message.reply_text(f"📢 Broadcasting to {len(users)} registered users…")
+    for user_id in users:
+        try:
+            bot.send_message(user_id, body, disable_web_page_preview=True)
+            sent += 1
+        except Exception as exc:
+            failed += 1
+            log.info("Broadcast to %s failed: %s", user_id, exc)
+    status.edit_text(f"📢 Broadcast finished.\n✅ Sent: {sent}\n❌ Failed: {failed}")
