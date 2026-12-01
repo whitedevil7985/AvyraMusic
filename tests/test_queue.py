@@ -90,3 +90,9 @@ def test_parse_timestamp_rejects_invalid_components():
 def test_format_timestamp():
     assert format_timestamp(95) == "1:35"
     assert format_timestamp(3723) == "1:02:03"
+
+
+def test_track_keeps_http_headers_for_stream_sources():
+    headers = {"User-Agent": "NoxMusic"}
+    item = Track(title="stream", url="https://example.test/audio", headers=headers)
+    assert item.headers == headers
