@@ -4,6 +4,9 @@ from __future__ import annotations
 from .storage import get_setting
 
 EXACT = {
+    "Your group voice-chat music companion.": "Aapka group voice-chat music companion.",
+    "Add me and an assistant account to your group, start a voice chat, then use <code>/play song name</code>.": "Mujhe aur assistant account ko group mein add karein, voice chat start karein, phir <code>/play song name</code> use karein.",
+    "🎧 NoxMusic Commands": "🎧 NoxMusic Commands",
     "The queue is empty.": "Queue khaali hai.",
     "Only group admins can skip tracks.": "Sirf group admins track skip kar sakte hain.",
     "Only group admins can pause playback.": "Sirf group admins playback pause kar sakte hain.",
@@ -39,6 +42,7 @@ EXACT = {
 }
 REPLACEMENTS = (
     ("🔎 Finding your track…", "🔎 Aapka track dhoondh rahe hain…"),
+    ("Now:", "Abhi:"),
     ("▶️ Now Playing", "▶️ Abhi chal raha hai"),
     ("➕ Added to queue", "➕ Queue mein add hua"),
     ("Requested by", "Request kiya"),
