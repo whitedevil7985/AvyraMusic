@@ -205,15 +205,15 @@ class PlaybackManager:
                 try:
                     if track.is_video:
                         stream = MediaStream(track.url, headers=track.headers)
-                    elif track.headers:
+                    else:
+                        # /play must always be audio-only, even when a provider
+                        # returns a container/URL that also contains a video stream.
                         stream = MediaStream(
                             track.url,
                             audio_flags=MediaStream.Flags.REQUIRED,
                             video_flags=MediaStream.Flags.IGNORE,
                             headers=track.headers,
                         )
-                    else:
-                        stream = track.url
                     self._submit(self._play_on(player, chat_id, stream))
                     previous = self._chat_player.get(chat_id)
                     if previous and previous is not player:
