@@ -237,6 +237,102 @@ def skip_cmd(_, message):
             send_reply(message, f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
+def parse_timestamp(value: str) -> int:
+    parts = value.strip().split(":")
+    if not 1 <= len(parts) <= 3 or any(not part.isdigit() for part in parts):
+        raise ValueError("Use seconds, MM:SS, or HH:MM:SS.")
+    numbers = [int(part) for part in parts]
+    if len(numbers) == 1:
+        total = numbers[0]
+    elif len(numbers) == 2:
+        if numbers[1] >= 60:
+            raise ValueError("Seconds must be below 60.")
+        total = numbers[0] * 60 + numbers[1]
+    else:
+        if numbers[1] >= 60 or numbers[2] >= 60:
+            raise ValueError("Minutes and seconds must be below 60.")
+        total = numbers[0] * 3600 + numbers[1] * 60 + numbers[2]
+    return total
+
+
+def format_timestamp(seconds: int) -> str:
+    seconds = max(0, int(seconds))
+    hours, remainder = divmod(seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+@bot.on_message(filters.command("seek") & filters.group)
+def seek_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can seek playback.")
+    current = queues.current(message.chat.id)
+    if not current:
+        return send_reply(message, "Nothing is playing right now.")
+    if current.duration <= 0:
+        return send_reply(message, "Seeking is unavailable for live streams.")
+    try:
+        if len(message.command) < 2:
+            raise ValueError("Usage: /seek 90 or /seek 1:30")
+        target = parse_timestamp(message.command[1])
+        if target >= current.duration:
+            raise ValueError("Seek position must be before the track ends.")
+        players.seek(message.chat.id, current, target)
+        send_reply(message, f"⏩ Seeked to <b>{format_timestamp(target)}</b>.", parse_mode="html")
+    except Exception as exc:
+        send_reply(message, f"Seek failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("seekback") & filters.group)
+def seekback_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can seek playback.")
+    current = queues.current(message.chat.id)
+    if not current:
+        return send_reply(message, "Nothing is playing right now.")
+    try:
+        seconds = parse_timestamp(message.command[1]) if len(message.command) > 1 else 10
+        if seconds <= 0:
+            raise ValueError("Seek-back duration must be positive.")
+        target = max(0, players.current_time(message.chat.id) - seconds)
+        players.seek(message.chat.id, current, target)
+        send_reply(message, f"⏪ Rewound to <b>{format_timestamp(target)}</b>.", parse_mode="html")
+    except Exception as exc:
+        send_reply(message, f"Seek-back failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("speed") & filters.group)
+def speed_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can change playback speed.")
+    current = queues.current(message.chat.id)
+    if not current:
+        return send_reply(message, "Nothing is playing right now.")
+    try:
+        if len(message.command) < 2:
+            raise ValueError("Usage: /speed 0.5|0.75|1|1.25|1.5|1.75|2")
+        speed = float(message.command[1].lower().replace("x", ""))
+        if speed not in (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0):
+            raise ValueError("Choose a speed from 0.5x to 2x.")
+        players.set_speed(message.chat.id, current, speed)
+        send_reply(message, f"⏩ Playback speed set to <b>{speed:g}x</b>.", parse_mode="html")
+    except Exception as exc:
+        send_reply(message, f"Speed change failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("time") & filters.group)
+def time_cmd(_, message):
+    current = queues.current(message.chat.id)
+    if not current:
+        return send_reply(message, "Nothing is playing right now.")
+    try:
+        position = players.current_time(message.chat.id)
+        duration = format_timestamp(current.duration) if current.duration else "LIVE"
+        send_reply(message, f"⏱ <b>{format_timestamp(position)} / {duration}</b> · {html.escape(current.title)}", parse_mode="html")
+    except Exception as exc:
+        send_reply(message, f"Time lookup failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
 @bot.on_message(filters.command("pause") & filters.group)
 def pause_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
