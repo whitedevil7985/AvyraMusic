@@ -12,6 +12,7 @@ class Track:
     requester_id: int = 0
     requester_name: str = "Unknown"
     webpage_url: str = ""
+    cleanup_path: str = ""
 
 class ChatQueue:
     """Thread-safe queues isolated by Telegram chat ID."""
