@@ -62,6 +62,11 @@
       "description": "Optional fallback music API URL",
       "required": false
     },
+    "START_IMAGE": {
+      "description": "Start screen photo URL (defaults to YukkiMusic image)",
+      "value": "https://files.catbox.moe/qri2mb.jpg",
+      "required": false
+    },
     "LOG_LEVEL": {
       "description": "Logging level",
       "value": "INFO",
