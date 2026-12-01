@@ -16,7 +16,7 @@ NoxMusic is an independent implementation inspired by the feature set and workfl
 - Utility commands: `/help`, `/id`, `/ping`, `/stats`.
 - Replied Telegram audio/voice/audio-document playback with temporary-file cleanup.
 - Owner-only `/broadcast` to users who have previously started the bot; supports text and copying a replied message or media.
-- `/lang en|hi` stores a per-group language preference; full translated response catalog is not yet implemented.
+- `/lang en|hi` switches the group response language between English and Hindi for the translated command responses.
 - Playback commands: `/pause`, `/resume`, `/stop`, `/end`, `/loop`, `/volume`, `/mute`, `/unmute`.
 - Owner controls: `/addsudo`, `/delsudo`, `/addauth`, `/delauth`, `/maintenance`.
 - Group controls: `/adminmode`, `/playmode`.
@@ -64,6 +64,6 @@ python -m noxmusic
 
 ## Important limitations
 
-This repository is still under active development. Telegram video streaming behavior, seek/speed controls, complete language packs, full YukkiMusic command parity and real Heroku/VPS runtime verification are not complete yet. Broadcast and the initial group-language preference command are implemented, but language preferences do not yet translate every bot response. PyTgCalls playback also requires a valid assistant session and a group voice chat that the assistant is allowed to join.
+This repository is still under active development. Telegram video streaming behavior and real Heroku/VPS runtime verification still require a live group voice-chat test. The installed PyTgCalls 3.0.1 integration has no verified seek or playback-speed method, so those controls are intentionally not advertised as working. PyTgCalls playback also requires a valid assistant session and a group voice chat that the assistant is allowed to join.
 
 Run `pytest` before deployment. Do not assume a GitHub commit means the bot has been runtime-tested.
