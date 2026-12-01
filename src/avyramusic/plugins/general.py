@@ -82,10 +82,7 @@ def start_home_callback(client, query):
         parse_mode="html",
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("➕ Add to Group", url=f"https://t.me/{username}?startgroup=true")],
-            [
-                InlineKeyboardButton("📖 Help & Commands", callback_data="avyra_help"),
-                InlineKeyboardButton("💻 Source Code", url="https://github.com/whitedevil7985/AvyraMusic"),
-            ],
+            [InlineKeyboardButton("📖 Help & Commands", callback_data="avyra_help")],
             [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
         ]),
     )
