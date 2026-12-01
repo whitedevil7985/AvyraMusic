@@ -195,16 +195,21 @@ def play_cmd(_, message):
                     queues.set_current(chat_id, track)
                     set_setting(f"autoplay_history:{chat_id}", [])
                     notify_track_started(chat_id, track, message.chat.title)
-                    edit_status(message, status, 
-                        f"<b>▶️ Now Playing</b>\n{html.escape(track.title)}\n\nRequested by {mention(message.from_user)}",
-                        parse_mode="html",
+                    _edit_track_status(
+                        message, status, track, "Started streaming",
+                        message.from_user.first_name if message.from_user else "Unknown",
+                        _playing_keyboard(chat_id),
                     )
                 except Exception as exc:
                     cleanup_track(track)
                     edit_status(message, status, f"Couldn't start voice chat: <code>{html.escape(str(exc)[:300])}</code>", parse_mode="html")
             else:
                 position = queues.add(chat_id, track)
-                edit_status(message, status, f"<b>➕ Added to queue</b>\n{html.escape(track.title)}\nPosition: <b>{position}</b>", parse_mode="html")
+                _edit_track_status(
+                    message, status, track, f"Added to queue: {position}",
+                    message.from_user.first_name if message.from_user else "Unknown",
+                    _queued_keyboard(),
+                )
     except Exception as exc:
         cleanup_track(track)
         log.exception("Track resolution failed")
