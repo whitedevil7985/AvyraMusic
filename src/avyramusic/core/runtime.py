@@ -82,12 +82,12 @@ def notify_track_started(chat_id: int, track: Track, chat_title: str | None = No
         media_type = "VIDEO" if track.is_video else "AUDIO"
         requester = html.escape(track.requester_name or "Unknown")
         message = (
-            "<b>🎵 AvyraMusic · Song Started</b>\\n"
-            f"<b>Group:</b> {html.escape(chat_title)}\\n"
-            f"<b>Group ID:</b> <code>{chat_id}</code>\\n"
-            f"<b>Track:</b> {html.escape(track.title)}\\n"
-            f"<b>Type:</b> {media_type}\\n"
-            f"<b>Requested by:</b> {requester} (<code>{track.requester_id}</code>)\\n"
+            "<b>🎵 AvyraMusic · Song Started</b>\n"
+            f"<b>Group:</b> {html.escape(chat_title)}\n"
+            f"<b>Group ID:</b> <code>{chat_id}</code>\n"
+            f"<b>Track:</b> {html.escape(track.title)}\n"
+            f"<b>Type:</b> {media_type}\n"
+            f"<b>Requested by:</b> {requester} (<code>{track.requester_id}</code>)\n"
             f"<b>Assistant:</b> {html.escape(assistant)}"
         )
         bot.send_message(LOGGER_ID, message, parse_mode=ParseMode.HTML)
