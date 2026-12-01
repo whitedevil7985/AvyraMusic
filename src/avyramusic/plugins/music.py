@@ -245,7 +245,13 @@ def skip_cmd(_, message):
                 queues.promote_next(chat_id)
                 notify_track_started(chat_id, next_track, message.chat.title)
                 cleanup_track(current)
-                send_reply(message, f"⏭️ Skipped. Now playing: <b>{html.escape(next_track.title)}</b>", parse_mode="html")
+                send_reply(
+                    message,
+                    _track_message(next_track, "Now Playing", next_track.requester_name or message.from_user.first_name or "Listener"),
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=_playing_keyboard(chat_id),
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
+                )
             else:
                 players.leave(chat_id)
                 queues.clear(chat_id)
