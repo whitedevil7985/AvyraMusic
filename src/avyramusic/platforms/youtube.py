@@ -99,7 +99,11 @@ def resolve_telegram_audio(client, message, requester_id: int, requester_name: s
 
 
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve via yt-dlp first, then use the optional HTTP provider as fallback."""
+    """Prefer the configured fast provider, then fall back to yt-dlp."""
+    provider_track = _provider_track(query, requester_id, requester_name)
+    if provider_track:
+        return provider_track
+
     try:
         with YoutubeDL(dict(YDL_BASE)) as ydl:
             info = ydl.extract_info(query, download=False)
@@ -122,9 +126,6 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
             )
     except Exception as exc:
         log.warning("yt-dlp resolution failed: %s", exc)
-        provider_track = _provider_track(query, requester_id, requester_name)
-        if provider_track:
-            return provider_track
         raise
 
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
