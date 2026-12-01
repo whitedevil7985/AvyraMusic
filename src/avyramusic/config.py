@@ -22,7 +22,7 @@ ANANYA_API_URL = os.getenv("ANANYA_API_URL", "https://ananyaxmusic-h-2fcc6ccbfb4
 ANANYA_API_KEY = os.getenv("ANANYA_API_KEY", "").strip()
 YOUTUBE_COOKIES = os.getenv("YOUTUBE_COOKIES", "").strip()
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
-START_IMAGE = os.getenv("START_IMAGE", "https://files.catbox.moe/qri2mb.jpg").strip()
+START_IMAGE = os.getenv("START_IMAGE", "").strip() or "https://files.catbox.moe/qri2mb.jpg"
 
 if not API_ID or not API_HASH or not BOT_TOKEN:
     raise RuntimeError("API_ID, API_HASH and BOT_TOKEN are required. Check your environment variables.")
