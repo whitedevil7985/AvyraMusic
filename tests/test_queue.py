@@ -68,3 +68,25 @@ def test_hindi_translation_uses_group_language():
 
 def test_english_translation_is_unchanged():
     assert translate(-1001, "The queue is empty.", "en") == "The queue is empty."
+
+
+from noxmusic.timeutils import parse_timestamp, format_timestamp
+
+
+def test_parse_timestamp_formats():
+    assert parse_timestamp("95") == 95
+    assert parse_timestamp("1:35") == 95
+    assert parse_timestamp("1:02:03") == 3723
+
+
+def test_parse_timestamp_rejects_invalid_components():
+    import pytest
+    with pytest.raises(ValueError):
+        parse_timestamp("1:75")
+    with pytest.raises(ValueError):
+        parse_timestamp("1:2:90")
+
+
+def test_format_timestamp():
+    assert format_timestamp(95) == "1:35"
+    assert format_timestamp(3723) == "1:02:03"
