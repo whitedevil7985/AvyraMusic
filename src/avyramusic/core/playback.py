@@ -65,9 +65,16 @@ class PlaybackManager:
         try:
             for player in self.players:
                 player.client.start()
-                player.calls.start()
                 started.append(player)
-                log.info("Started assistant %s", player.client.name)
+                player.calls.start()
+                account = player.client.get_me()
+                username = f"@{account.username}" if account.username else account.first_name
+                log.info(
+                    "Assistant started successfully: %s | %s | user_id=%s",
+                    player.client.name,
+                    username,
+                    account.id,
+                )
         except Exception:
             log.exception("Assistant startup failed; rolling back started assistants")
             for player in reversed(started):
