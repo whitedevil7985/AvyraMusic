@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import os
 import logging
+import mimetypes
+import re
+import tempfile
+from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
@@ -52,6 +56,46 @@ def _provider_track(query: str, requester_id: int, requester_name: str) -> Track
     except (requests.RequestException, ValueError, TypeError, KeyError):
         log.exception("Configured music API failed; trying yt-dlp")
         return None
+
+
+
+def resolve_telegram_audio(client, message, requester_id: int, requester_name: str) -> Track:
+    """Download replied Telegram audio to a temporary file for local playback."""
+    media = message.audio or message.voice or message.document
+    if media is None:
+        raise ValueError("Reply to an audio, voice, or audio document.")
+    mime_type = getattr(media, "mime_type", None) or ""
+    if message.document and not mime_type.startswith("audio/"):
+        raise ValueError("The replied document is not an audio file.")
+    size = int(getattr(media, "file_size", 0) or 0)
+    if size > 20 * 1024 * 1024:
+        raise ValueError("Telegram bot audio downloads are limited to 20 MiB.")
+    suffix = Path(getattr(media, "file_name", None) or "").suffix.lower()
+    if not re.fullmatch(r"\.[a-z0-9]{1,8}", suffix or ""):
+        suffix = mimetypes.guess_extension(mime_type) or ".audio"
+    directory = tempfile.mkdtemp(prefix="noxmusic-")
+    target = os.path.join(directory, "telegram-track" + suffix)
+    try:
+        downloaded = client.download_media(message, file_name=target)
+        if not downloaded or not os.path.isfile(downloaded):
+            raise RuntimeError("Telegram did not return a downloaded audio file.")
+        return Track(
+            title=getattr(media, "file_name", None) or "Telegram audio",
+            url=downloaded,
+            duration=int(getattr(media, "duration", 0) or 0),
+            requester_id=requester_id,
+            requester_name=requester_name,
+            webpage_url="telegram://replied-media",
+            cleanup_path=downloaded,
+        )
+    except Exception:
+        try:
+            if os.path.exists(target):
+                os.remove(target)
+            os.rmdir(directory)
+        except OSError:
+            pass
+        raise
 
 
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
