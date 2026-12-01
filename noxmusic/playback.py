@@ -168,7 +168,7 @@ class PlaybackManager:
         if player is None:
             raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
         elapsed = player.calls.time(chat_id)
-        return self._seek_offsets.get(chat_id, 0) + int(elapsed or 0)
+        return self._seek_offsets.get(chat_id, 0) + int((elapsed or 0) * self._speeds.get(chat_id, 1.0))
 
     def call_action(self, chat_id: int, action: str, *args) -> None:
         player = self._chat_player.get(chat_id)
