@@ -182,6 +182,67 @@ def _youtube_video_id(query: str) -> str | None:
         return None
 
 
+# Public Invidious instances documented by the Invidious project.
+# Search is only used to obtain a YouTube video ID; media is fetched by Ananya.
+YOUTUBE_SEARCH_INSTANCES = (
+    "https://invidious.tiekoetter.com",
+    "https://invidious.nerdvpn.de",
+    "https://yt.chocolatemoo53.com",
+    "https://inv.nadeko.net",
+)
+
+
+def _search_youtube_video(query: str) -> dict | None:
+    """Find a YouTube video ID without relying on yt-dlp's YouTube search."""
+    for instance in YOUTUBE_SEARCH_INSTANCES:
+        try:
+            response = requests.get(
+                instance + "/api/v1/search",
+                params={"q": query, "type": "video"},
+                headers={"User-Agent": "AvyraMusic/1.0"},
+                timeout=(4, 9),
+            )
+            response.raise_for_status()
+            results = response.json()
+            if not isinstance(results, list):
+                continue
+            for item in results:
+                if not isinstance(item, dict):
+                    continue
+                video_id = item.get("videoId")
+                title = item.get("title")
+                if isinstance(video_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) and title:
+                    return {
+                        "id": video_id,
+                        "title": str(title),
+                        "duration": int(item.get("lengthSeconds") or 0),
+                        "webpage_url": "https://www.youtube.com/watch?v=" + video_id,
+                    }
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            log.debug("YouTube search instance %s failed: %s", instance, type(exc).__name__)
+    return None
+
+
+def _resolve_search_with_ananya(query: str, requester_id: int, requester_name: str, video: bool = False) -> Track | None:
+    if not ANANYA_API_KEY:
+        return None
+    result = _search_youtube_video(query)
+    if not result:
+        return None
+    track = _download_ananya_track(
+        result["id"],
+        result["webpage_url"],
+        result["title"],
+        result["duration"],
+        requester_id,
+        requester_name,
+        video=video,
+    )
+    if track:
+        log.info("Resolved search query through Invidious + Ananya: video_id=%s", result["id"])
+    return track
+
+
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
     """Prefer the configured fast provider, then fall back to yt-dlp."""
     provider_track = _provider_track(query, requester_id, requester_name)
@@ -191,6 +252,10 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
     # For direct YouTube links, try Ananya before yt-dlp metadata extraction.
     # This avoids YouTube's "Sign in to confirm you're not a bot" gate.
     video_id = _youtube_video_id(query)
+    if not video_id:
+        searched_track = _resolve_search_with_ananya(query, requester_id, requester_name)
+        if searched_track:
+            return searched_track
     if video_id and ANANYA_API_KEY:
         api_track = _download_ananya_track(
             video_id, query, query, 0, requester_id, requester_name
@@ -231,6 +296,10 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
     """Resolve a video-capable URL (up to 720p) for PyTgCalls."""
     video_id = _youtube_video_id(query)
+    if not video_id:
+        searched_track = _resolve_search_with_ananya(query, requester_id, requester_name, video=True)
+        if searched_track:
+            return searched_track
     if video_id and ANANYA_API_KEY:
         api_track = _download_ananya_track(
             video_id, query, query, 0, requester_id, requester_name, video=True
