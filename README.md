@@ -33,7 +33,7 @@ NoxMusic/
 │   ├── database/             # MongoDB storage and fallback backend
 │   ├── platforms/            # YouTube and media-source resolvers
 │   ├── plugins/              # General, music, playback, admin and owner commands
-│   ├── utils/                # Translations and time helpers
+│   ├── utils/                # Translations, time and environment helpers
 │   ├── config.py             # Environment configuration
 │   ├── main.py               # Application bootstrap and plugin loading
 │   └── __main__.py           # python -m noxmusic entry point
@@ -52,7 +52,7 @@ Requirements:
 - Python 3.11+
 - Telegram API ID and API hash
 - Bot token
-- At least one Pyrogram user session in `STRING_SESSIONS`
+- At least one Pyrogram user session (`SESSION`, optionally followed by `SESSION1`, `SESSION2`, and so on)
 - FFmpeg and a working Telegram group voice chat
 - MongoDB recommended for persistent settings and access lists
 
@@ -63,13 +63,13 @@ Copy `.env.example` to `.env` and set:
 | `API_ID`, `API_HASH` | Telegram application credentials |
 | `BOT_TOKEN` | Bot account token |
 | `OWNER_ID` | Numeric Telegram owner ID |
-| `STRING_SESSIONS` | Comma-separated assistant user sessions |
+| `SESSION`, `SESSION1`, `SESSION2`, ... | Individual assistant user sessions |
 | `MONGO_DB_URI`, `DB_NAME` | Optional persistent storage |
 | `MUSIC_API_URL` | Optional fallback API returning JSON with a direct `url` field |
 | `YOUTUBE_COOKIES` | Optional path to a YouTube cookies file |
 | `LOG_LEVEL` | Logging level |
 
-Never commit real bot tokens, API hashes, cookies or session strings.
+The bot loads `SESSION` first, then numbered variables in numeric order. Empty values are skipped, numbered gaps are allowed, and duplicate session strings are ignored. Configure only the number of assistant accounts you need; no comma-separated list is required. Each value must be a different, valid Pyrogram user session.\n\nNever commit real bot tokens, API hashes, cookies or session strings.
 
 ## Run locally
 
@@ -82,8 +82,8 @@ python -m noxmusic
 
 ## Deployment
 
-- **Heroku:** deploy the repository and enable the `worker` process from the Procfile.
-- **VPS:** use the included Dockerfile. Ensure the host has network access to Telegram and FFmpeg is available.
+- **Heroku:** deploy the repository, enable the `worker` process from the Procfile, and add each assistant session as a separate Config Var (`SESSION`, `SESSION1`, `SESSION2`, ...).
+- **VPS:** use the included Dockerfile. Ensure the host has network access to Telegram and FFmpeg is available; set the same environment variables on the server.
 
 ## Important limitations
 

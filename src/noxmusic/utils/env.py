@@ -21,7 +21,7 @@ def load_assistant_sessions(environ: Mapping[str, str] | None = None) -> list[st
 
     numbered: list[tuple[int, str, str]] = []
     for name, raw_value in source.items():
-        match = re.fullmatch(r"SESSION(\\d+)", name)
+        match = re.fullmatch(r"SESSION(\d+)", name)
         value = raw_value.strip()
         if match and value:
             numbered.append((int(match.group(1)), name, value))
