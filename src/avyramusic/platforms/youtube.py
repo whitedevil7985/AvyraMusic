@@ -4,6 +4,7 @@ import os
 import logging
 import mimetypes
 import re
+import random
 import tempfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -439,3 +440,131 @@ def resolve_video_track(query: str, requester_id: int, requester_name: str) -> T
             is_video=True,
             headers=info.get("http_headers") if isinstance(info.get("http_headers"), dict) else None,
         )
+
+
+def _extract_mix_recommendations(data):
+    """Extract YouTube's RD mix items using FallenAPI's playlistPanelVideoRenderer layout."""
+    contents = (
+        data.get("contents", {})
+        .get("twoColumnWatchNextResults", {})
+        .get("playlist", {})
+        .get("playlist", {})
+        .get("contents", [])
+    )
+    tracks = []
+    if not isinstance(contents, list):
+        return tracks
+    for entry in contents:
+        renderer = entry.get("playlistPanelVideoRenderer") if isinstance(entry, dict) else None
+        if not isinstance(renderer, dict):
+            continue
+        video_id = renderer.get("videoId")
+        title_node = renderer.get("title") or {}
+        title = title_node.get("simpleText") or "".join(
+            run.get("text", "") for run in title_node.get("runs", []) if isinstance(run, dict)
+        )
+        duration_node = renderer.get("lengthText") or {}
+        duration_text = duration_node.get("simpleText") or ""
+        try:
+            duration = _duration_seconds(duration_text)
+        except Exception:
+            duration = 0
+        if not isinstance(video_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) or not title:
+            continue
+        thumbnails = (renderer.get("thumbnail") or {}).get("thumbnails") or []
+        thumbnail = thumbnails[-1].get("url", "") if thumbnails and isinstance(thumbnails[-1], dict) else ""
+        tracks.append({
+            "id": video_id,
+            "title": title,
+            "duration": duration,
+            "url": "https://www.youtube.com/watch?v=" + video_id,
+            "thumbnail": thumbnail,
+        })
+    return tracks
+
+
+def _youtube_mix_recommendations(video_id: str) -> list[dict]:
+    """Fetch the native RD<video_id> recommendation mix, as FallenAPI does."""
+    last_error = None
+    for client_name, client_id, version, origin, user_agent in _INNERTUBE_PROFILES:
+        payload = {
+            "context": {"client": {
+                "clientName": client_name,
+                "clientVersion": version,
+                "hl": "en",
+                "gl": "US",
+            }},
+            "playlistId": "RD" + video_id,
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": user_agent,
+            "Accept": "*/*",
+            "Accept-Language": "en-US,en;q=0.9",
+            "X-YouTube-Client-Name": client_id,
+            "X-YouTube-Client-Version": version,
+        }
+        if origin:
+            headers.update({
+                "Origin": origin,
+                "Referer": origin + "/",
+                "Sec-Fetch-Mode": "cors",
+                "Sec-Fetch-Site": "same-origin",
+                "Sec-Fetch-Dest": "empty",
+            })
+        try:
+            response = requests.post(
+                "https://www.youtube.com/youtubei/v1/next",
+                params={"key": _INNERTUBE_KEY},
+                json=payload,
+                headers=headers,
+                timeout=(4, 10),
+            )
+            response.raise_for_status()
+            tracks = _extract_mix_recommendations(response.json())
+            if tracks:
+                log.info("Autoplay recommendations loaded using InnerTube client %s", client_name)
+                return tracks
+            last_error = f"{client_name} returned no mix items"
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            last_error = f"{client_name}: {type(exc).__name__}"
+            log.warning("Autoplay recommendation client %s failed (%s)", client_name, type(exc).__name__)
+    raise RuntimeError(last_error or "YouTube returned no autoplay recommendations")
+
+
+def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> tuple[Track, str]:
+    """Pick and resolve one unseen YouTube mix recommendation, following FallenAPI's flow."""
+    seed_id = _youtube_video_id(current.webpage_url or current.url)
+    if not seed_id:
+        seed = _search_youtube_video(current.title)
+        seed_id = seed.get("id") if seed else None
+    if not seed_id:
+        raise ValueError("Current track has no YouTube recommendation seed")
+
+    recommendations = _youtube_mix_recommendations(seed_id)
+    seen = set(history or [])
+    seen.update({seed_id, current.webpage_url, current.url})
+    candidates = [
+        item for item in recommendations
+        if item["id"] not in seen
+        and item["url"] not in seen
+        and 0 < item["duration"] <= 3600
+    ]
+    if not candidates:
+        # Match FallenAPI: clear exhausted history and make one fresh pass,
+        # while still excluding the track that just ended.
+        candidates = [
+            item for item in recommendations
+            if item["id"] != seed_id and item["url"] != current.url
+            and 0 < item["duration"] <= 3600
+        ]
+    random.shuffle(candidates)
+    last_error = None
+    for item in candidates[:20]:
+        try:
+            track = resolve_track(item["url"], 0, "AvyraMusic Autoplay")
+            return track, item["id"]
+        except Exception as exc:
+            last_error = exc
+            log.warning("Autoplay candidate failed (%s): %s", item["id"], type(exc).__name__)
+    raise RuntimeError(f"No playable autoplay recommendation was found: {last_error or 'empty mix'}")
