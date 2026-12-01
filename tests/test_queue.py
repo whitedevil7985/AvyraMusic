@@ -26,3 +26,15 @@ def test_peek_does_not_mutate_queue():
     assert queues.peek_next(-1003).title == "first"
     assert queues.promote_next(-1003).title == "first"
     assert queues.peek_next(-1003).title == "second"
+
+
+def test_remove_move_and_clear_pending():
+    queues = ChatQueue()
+    queues.add(-1004, track("one"))
+    queues.add(-1004, track("two"))
+    queues.add(-1004, track("three"))
+    assert queues.remove_at(-1004, 2).title == "two"
+    queues.move(-1004, 2, 1)
+    assert [item.title for item in queues.snapshot(-1004)[1]] == ["three", "one"]
+    assert queues.clear_pending(-1004) == 2
+    assert queues.snapshot(-1004) == (None, [])
