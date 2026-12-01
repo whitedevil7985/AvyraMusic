@@ -39,5 +39,3 @@ def broadcast_cmd(_, message):
             log.info("Broadcast to %s failed: %s", user_id, exc)
     edit_status(message, status, f"📢 Broadcast finished.\n✅ Sent: {sent}\n❌ Failed: {failed}")
 
-
-if __name__ == "__main__":

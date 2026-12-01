@@ -7,7 +7,7 @@ from pyrogram import Client, filters
 from pyrogram.enums import ChatMemberStatus
 from pytgcalls import idle
 
-from . import __version__
+from .. import __version__
 from ..config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, STRING_SESSIONS, LOG_LEVEL
 from ..platforms.youtube import resolve_track, resolve_video_track, resolve_telegram_audio
 import os
