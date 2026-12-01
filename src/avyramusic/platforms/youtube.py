@@ -68,6 +68,7 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
     suffix = ".mp4" if video else ".mp3"
     directory = tempfile.mkdtemp(prefix="avyramusic-ananya-")
     target = os.path.join(directory, video_id + suffix)
+    keep_file = False
     try:
         response = requests.get(
             ANANYA_API_URL + "/download",
@@ -94,6 +95,7 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
                 return None
         finally:
             response.close()
+        keep_file = True
         return Track(
             title=title or query or "Unknown title",
             url=target,
@@ -112,9 +114,10 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
         log.exception("Could not save Ananya %s media; falling back to yt-dlp", media_type)
         return None
     finally:
-        if os.path.exists(target) and os.path.getsize(target) == 0:
+        if not keep_file:
             try:
-                os.remove(target)
+                if os.path.exists(target):
+                    os.remove(target)
                 os.rmdir(directory)
             except OSError:
                 pass
