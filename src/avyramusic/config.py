@@ -20,8 +20,6 @@ ASSISTANT_SESSIONS = load_assistant_sessions()
 MUSIC_API_URL = os.getenv("MUSIC_API_URL", "").strip()
 ANANYA_API_URL = os.getenv("ANANYA_API_URL", "https://ananyaxmusic-h-2fcc6ccbfb4f.herokuapp.com").strip().rstrip("/")
 ANANYA_API_KEY = os.getenv("ANANYA_API_KEY", "").strip()
-FALLEN_API_URL = os.getenv("FALLEN_API_URL", "https://beta.fallenapi.fun").strip().rstrip("/")
-FALLEN_API_KEY = os.getenv("FALLEN_API_KEY", "").strip()
 YOUTUBE_COOKIES = os.getenv("YOUTUBE_COOKIES", "").strip()
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
