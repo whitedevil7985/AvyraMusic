@@ -125,6 +125,8 @@ def track_control_callback(_, query):
             key = f"autoplay:{chat_id}"
             enabled = not bool(get_setting(key, False))
             set_setting(key, enabled)
+            if not enabled:
+                set_setting(f"autoplay_history:{chat_id}", [])
             query.answer(f"Autoplay {'enabled' if enabled else 'disabled'}.")
             msg.edit_reply_markup(_playing_keyboard(chat_id))
             return
@@ -191,6 +193,7 @@ def play_cmd(_, message):
                         for queued in pending:
                             cleanup_track(queued)
                     queues.set_current(chat_id, track)
+                    set_setting(f"autoplay_history:{chat_id}", [])
                     notify_track_started(chat_id, track, message.chat.title)
                     edit_status(message, status, 
                         f"<b>▶️ Now Playing</b>\n{html.escape(track.title)}\n\nRequested by {mention(message.from_user)}",
