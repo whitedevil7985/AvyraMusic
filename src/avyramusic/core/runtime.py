@@ -4,7 +4,7 @@ import html
 import logging
 
 from pyrogram import Client, filters
-from pyrogram.enums import ChatMemberStatus
+from pyrogram.enums import ChatMemberStatus, ParseMode
 from pytgcalls import idle
 
 from .. import __version__
@@ -24,12 +24,28 @@ bot = Client("avyramusic_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_T
 players = PlaybackManager(API_ID, API_HASH, ASSISTANT_SESSIONS)
 
 
+def _normalize_parse_mode(kwargs):
+    """Kurigram expects ParseMode enum values, not legacy lowercase strings."""
+    mode = kwargs.get("parse_mode")
+    if isinstance(mode, str):
+        normalized = mode.strip().lower()
+        if normalized == "html":
+            kwargs["parse_mode"] = ParseMode.HTML
+        elif normalized == "markdown":
+            kwargs["parse_mode"] = ParseMode.MARKDOWN
+        elif normalized == "markdownv2":
+            kwargs["parse_mode"] = ParseMode.MARKDOWN
+    return kwargs
+
+
 def send_reply(message, text, *args, **kwargs):
     """Send a response in the language configured for this group."""
+    _normalize_parse_mode(kwargs)
     return message.reply_text(translate(message.chat.id, text, get_setting(f"language:{message.chat.id}", "en")), *args, **kwargs)
 
 
 def edit_status(message, status, text, *args, **kwargs):
+    _normalize_parse_mode(kwargs)
     return status.edit_text(translate(message.chat.id, text, get_setting(f"language:{message.chat.id}", "en")), *args, **kwargs)
 
 
