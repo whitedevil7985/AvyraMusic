@@ -20,6 +20,10 @@
       "description": "Numeric Telegram user ID of the bot owner",
       "required": true
     },
+    "LOGGER_ID": {
+      "description": "Optional Telegram group/channel ID for bot and assistant startup notifications",
+      "required": false
+    },
     "SESSION": {
       "description": "Primary Pyrogram assistant session string",
       "required": true
