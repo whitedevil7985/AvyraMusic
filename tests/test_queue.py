@@ -38,3 +38,12 @@ def test_remove_move_and_clear_pending():
     assert [item.title for item in queues.snapshot(-1004)[1]] == ["three", "one"]
     assert queues.clear_pending(-1004) == 2
     assert queues.snapshot(-1004) == (None, [])
+
+
+def test_track_keeps_temporary_media_cleanup_path():
+    item = Track(
+        title="telegram audio",
+        url="/tmp/noxmusic/track.mp3",
+        cleanup_path="/tmp/noxmusic/track.mp3",
+    )
+    assert item.cleanup_path == item.url
