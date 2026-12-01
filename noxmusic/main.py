@@ -1,28 +1,28 @@
 from __future__ import annotations
+
+import html
 import logging
-import shlex
-import sys
+
 from pyrogram import Client, filters
 from pyrogram.enums import ChatMemberStatus
-from pytgcalls import PyTgCalls, idle
+from pytgcalls import idle
+
 from . import __version__
 from .config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, STRING_SESSIONS, LOG_LEVEL
 from .downloader import resolve_track
+from .playback import PlaybackManager
 from .queue import queues, Track
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 log = logging.getLogger("noxmusic")
 
 bot = Client("noxmusic_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
-# One assistant is started in this first milestone. Multi-assistant selection is isolated
-# as a follow-up module; do not share a queue between separate bot identities.
-assistant = Client("noxmusic_assistant", api_id=API_ID, api_hash=API_HASH, session_string=STRING_SESSIONS[0]) if STRING_SESSIONS else None
-calls = PyTgCalls(assistant) if assistant else None
+players = PlaybackManager(API_ID, API_HASH, STRING_SESSIONS)
 
 
 def mention(user) -> str:
-    name = (user.first_name or "Listener").replace("<", "&lt;").replace(">", "&gt;")
-    return f"[{name}](tg://user?id={user.id})"
+    name = html.escape(user.first_name or "Listener")
+    return f'<a href="tg://user?id={user.id}">{name}</a>'
 
 
 def is_admin(client: Client, chat_id: int, user_id: int) -> bool:
@@ -35,20 +35,31 @@ def is_admin(client: Client, chat_id: int, user_id: int) -> bool:
         return False
 
 
-def invoke_call(method_names: tuple[str, ...], chat_id: int):
-    if calls is None:
-        raise RuntimeError("No assistant session configured. Add STRING_SESSIONS to the environment.")
-    for name in method_names:
-        method = getattr(calls, name, None)
-        if callable(method):
-            return method(chat_id)
-    raise RuntimeError(f"This PyTgCalls version does not expose any of: {', '.join(method_names)}")
-
-
 def start_track(chat_id: int, track: Track) -> None:
-    if calls is None:
-        raise RuntimeError("No assistant session configured. Add STRING_SESSIONS to the environment.")
-    calls.play(chat_id, track.url)
+    players.play(chat_id, track)
+
+
+def handle_stream_end(chat_id: int) -> None:
+    """Advance a chat queue after PyTgCalls reports that its stream ended."""
+    with queues.lock(chat_id):
+        while True:
+            next_track = queues.promote_next(chat_id)
+            if next_track is None:
+                try:
+                    players.leave(chat_id)
+                except Exception:
+                    log.exception("Could not leave ended voice chat %s", chat_id)
+                queues.set_current(chat_id, None)
+                return
+            try:
+                start_track(chat_id, next_track)
+                log.info("Auto-playing %s in %s", next_track.title, chat_id)
+                return
+            except Exception:
+                log.exception("Queued track failed in chat %s: %s", chat_id, next_track.title)
+
+
+players.set_end_callback(handle_stream_end)
 
 
 @bot.on_message(filters.command("start") & filters.private)
@@ -63,40 +74,42 @@ def start_cmd(_, message):
 
 @bot.on_message(filters.command("ping"))
 def ping_cmd(_, message):
-    message.reply_text("<b>⚡ NoxMusic is online</b>", parse_mode="html")
+    message.reply_text(f"<b>⚡ NoxMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode="html")
 
 
 @bot.on_message(filters.command(["play", "fplay"]) & filters.group)
 def play_cmd(_, message):
     if len(message.command) < 2 and not message.reply_to_message:
         return message.reply_text("Usage: <code>/play song name or URL</code>", parse_mode="html")
-    if calls is None:
+    if not players.available:
         return message.reply_text("Assistant session missing. Configure <code>STRING_SESSIONS</code> first.", parse_mode="html")
     query = " ".join(message.command[1:]).strip()
     if not query and message.reply_to_message:
         media = message.reply_to_message.audio or message.reply_to_message.document or message.reply_to_message.video
         if media:
-            return message.reply_text("Telegram media streaming is being added in the next playback milestone.")
+            return message.reply_text("Telegram media support is not enabled yet. Use a YouTube URL for now.")
     status = message.reply_text("<b>🔎 Finding your track…</b>", parse_mode="html")
     try:
         track = resolve_track(query, message.from_user.id, message.from_user.first_name or "Listener")
         chat_id = message.chat.id
         with queues.lock(chat_id):
-            current, pending = queues.snapshot(chat_id)
+            current, _ = queues.snapshot(chat_id)
             if current is None:
                 try:
                     start_track(chat_id, track)
-                    # Set current only after the call adapter accepts the stream.
                     queues.set_current(chat_id, track)
-                    status.edit_text(f"<b>▶️ Now Playing</b>\n{track.title}\n\nRequested by {mention(message.from_user)}", parse_mode="html")
+                    status.edit_text(
+                        f"<b>▶️ Now Playing</b>\n{html.escape(track.title)}\n\nRequested by {mention(message.from_user)}",
+                        parse_mode="html",
+                    )
                 except Exception as exc:
-                    status.edit_text(f"Couldn't start voice chat: <code>{str(exc)[:300]}</code>", parse_mode="html")
+                    status.edit_text(f"Couldn't start voice chat: <code>{html.escape(str(exc)[:300])}</code>", parse_mode="html")
             else:
                 position = queues.add(chat_id, track)
-                status.edit_text(f"<b>➕ Added to queue</b>\n{track.title}\nPosition: <b>{position}</b>", parse_mode="html")
+                status.edit_text(f"<b>➕ Added to queue</b>\n{html.escape(track.title)}\nPosition: <b>{position}</b>", parse_mode="html")
     except Exception as exc:
         log.exception("Track resolution failed")
-        status.edit_text(f"Couldn't find that track: <code>{str(exc)[:250]}</code>", parse_mode="html")
+        status.edit_text(f"Couldn't find that track: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("queue") & filters.group)
@@ -106,9 +119,9 @@ def queue_cmd(_, message):
         return message.reply_text("The queue is empty.")
     lines = ["<b>🎶 NoxMusic Queue</b>"]
     if current:
-        lines.append(f"\n<b>▶️ Now:</b> {current.title}")
+        lines.append(f"\n<b>▶️ Now:</b> {html.escape(current.title)}")
     for index, track in enumerate(pending[:10], 1):
-        lines.append(f"\n<code>{index}.</code> {track.title}")
+        lines.append(f"\n<code>{index}.</code> {html.escape(track.title)}")
     if len(pending) > 10:
         lines.append(f"\n…and {len(pending) - 10} more")
     message.reply_text("".join(lines), parse_mode="html")
@@ -125,13 +138,13 @@ def skip_cmd(_, message):
             if next_track:
                 start_track(chat_id, next_track)
                 queues.promote_next(chat_id)
-                safe_title = next_track.title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                message.reply_text(f"⏭️ Skipped. Now playing: <b>{safe_title}</b>", parse_mode="html")
+                message.reply_text(f"⏭️ Skipped. Now playing: <b>{html.escape(next_track.title)}</b>", parse_mode="html")
             else:
-                invoke_call(("leave_call", "stop", "stop_stream"), chat_id)
+                players.leave(chat_id)
+                queues.clear(chat_id)
                 message.reply_text("⏹️ Queue finished. Left the voice chat.")
         except Exception as exc:
-            message.reply_text(f"Skip failed: <code>{str(exc)[:250]}</code>", parse_mode="html")
+            message.reply_text(f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("pause") & filters.group)
@@ -139,10 +152,10 @@ def pause_cmd(_, message):
     if not is_admin(bot, message.chat.id, message.from_user.id):
         return message.reply_text("Only group admins can pause playback.")
     try:
-        invoke_call(("pause", "pause_stream"), message.chat.id)
+        players.call_action(message.chat.id, "pause")
         message.reply_text("⏸️ Playback paused.")
     except Exception as exc:
-        message.reply_text(f"Pause failed: <code>{str(exc)[:250]}</code>", parse_mode="html")
+        message.reply_text(f"Pause failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("resume") & filters.group)
@@ -150,10 +163,10 @@ def resume_cmd(_, message):
     if not is_admin(bot, message.chat.id, message.from_user.id):
         return message.reply_text("Only group admins can resume playback.")
     try:
-        invoke_call(("resume", "resume_stream"), message.chat.id)
+        players.call_action(message.chat.id, "resume")
         message.reply_text("▶️ Playback resumed.")
     except Exception as exc:
-        message.reply_text(f"Resume failed: <code>{str(exc)[:250]}</code>", parse_mode="html")
+        message.reply_text(f"Resume failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command(["stop", "end"]) & filters.group)
@@ -162,28 +175,24 @@ def stop_cmd(_, message):
         return message.reply_text("Only group admins can stop playback.")
     chat_id = message.chat.id
     try:
-        invoke_call(("leave_call", "stop", "stop_stream"), chat_id)
+        players.leave(chat_id)
         queues.clear(chat_id)
         message.reply_text("⏹️ Playback stopped and queue cleared.")
     except Exception as exc:
-        message.reply_text(f"Stop failed: <code>{str(exc)[:250]}</code>", parse_mode="html")
+        message.reply_text(f"Stop failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 def main() -> None:
-    if assistant is None or calls is None:
-        log.warning("STRING_SESSIONS is empty; bot commands will run but voice playback is disabled")
+    if not players.available:
+        log.warning("STRING_SESSIONS is empty; voice playback is disabled")
     else:
-        assistant.start()
-        calls.start()
-        log.info("Assistant and voice-call client started")
+        players.start()
+        log.info("Started %s assistant account(s)", len(players.players))
     bot.start()
     log.info("NoxMusic bot started")
     idle()
     bot.stop()
-    if calls:
-        calls.stop()
-    if assistant:
-        assistant.stop()
+    players.stop()
 
 
 if __name__ == "__main__":
