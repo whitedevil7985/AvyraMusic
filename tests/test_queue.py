@@ -1,4 +1,4 @@
-from noxmusic.queue import ChatQueue, Track
+from avyramusic.queue import ChatQueue, Track
 
 def track(title: str) -> Track:
     return Track(title=title, url=f"https://example.test/{title}")
@@ -43,8 +43,8 @@ def test_remove_move_and_clear_pending():
 def test_track_keeps_temporary_media_cleanup_path():
     item = Track(
         title="telegram audio",
-        url="/tmp/noxmusic/track.mp3",
-        cleanup_path="/tmp/noxmusic/track.mp3",
+        url="/tmp/avyramusic/track.mp3",
+        cleanup_path="/tmp/avyramusic/track.mp3",
     )
     assert item.cleanup_path == item.url
 
@@ -58,7 +58,7 @@ def test_video_track_flag_is_preserved():
     assert item.is_video is True
 
 
-from noxmusic.i18n import translate
+from avyramusic.i18n import translate
 
 
 def test_hindi_translation_uses_group_language():
@@ -70,7 +70,7 @@ def test_english_translation_is_unchanged():
     assert translate(-1001, "The queue is empty.", "en") == "The queue is empty."
 
 
-from noxmusic.timeutils import parse_timestamp, format_timestamp
+from avyramusic.timeutils import parse_timestamp, format_timestamp
 
 
 def test_parse_timestamp_formats():
@@ -93,6 +93,6 @@ def test_format_timestamp():
 
 
 def test_track_keeps_http_headers_for_stream_sources():
-    headers = {"User-Agent": "NoxMusic"}
+    headers = {"User-Agent": "AvyraMusic"}
     item = Track(title="stream", url="https://example.test/audio", headers=headers)
     assert item.headers == headers

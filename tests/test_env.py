@@ -1,4 +1,4 @@
-from noxmusic.utils.env import load_assistant_sessions
+from avyramusic.utils.env import load_assistant_sessions
 
 
 def test_loads_primary_and_numbered_sessions_in_numeric_order():
@@ -12,7 +12,7 @@ def test_skips_empty_values_and_allows_numbered_gaps():
 
 
 def test_ignores_non_session_variables_and_duplicate_values():
-    env = {"SESSION": "same", "SESSION1": "same", "SESSION2": "second", "SESSION_EXTRA": "ignored", "STRING_SESSIONS": "legacy,ignored"}
+    env = {"SESSION": "same", "SESSION1": "same", "SESSION2": "second", "SESSION_EXTRA": "ignored", "SESSION, SESSION1, SESSION2, ...": "legacy,ignored"}
     assert load_assistant_sessions(env) == ["same", "second"]
 
 

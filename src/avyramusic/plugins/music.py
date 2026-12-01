@@ -8,14 +8,14 @@ def play_cmd(_, message):
     if len(message.command) < 2 and not message.reply_to_message:
         return send_reply(message, "Usage: <code>/play song name or URL</code>", parse_mode="html")
     if get_setting("maintenance", False) and message.from_user.id != OWNER_ID:
-        return send_reply(message, "🛠 NoxMusic is under maintenance. Please try again later.")
+        return send_reply(message, "🛠 AvyraMusic is under maintenance. Please try again later.")
     command_name = message.command[0].lower().split("@", 1)[0]
     if command_name in ("fplay", "fvplay") and not is_admin(bot, message.chat.id, message.from_user.id):
         return send_reply(message, "Only group admins and authorized users can force-play.")
     if get_setting(f"playmode:{message.chat.id}", "everyone") == "admin" and not is_admin(bot, message.chat.id, message.from_user.id):
         return send_reply(message, "Only group admins and authorized users can play music.")
     if not players.available:
-        return send_reply(message, "Assistant session missing. Configure <code>STRING_SESSIONS</code> first.", parse_mode="html")
+        return send_reply(message, "Assistant session missing. Configure <code>SESSION, SESSION1, SESSION2, ...</code> first.", parse_mode="html")
     query = " ".join(message.command[1:]).strip()
     replied = message.reply_to_message
     if not query and not replied:
@@ -65,7 +65,7 @@ def queue_cmd(_, message):
     current, pending = queues.snapshot(message.chat.id)
     if not current and not pending:
         return send_reply(message, "The queue is empty.")
-    lines = ["<b>🎶 NoxMusic Queue</b>"]
+    lines = ["<b>🎶 AvyraMusic Queue</b>"]
     if current:
         lines.append(f"\n<b>▶️ Now:</b> {html.escape(current.title)}")
     for index, track in enumerate(pending[:10], 1):

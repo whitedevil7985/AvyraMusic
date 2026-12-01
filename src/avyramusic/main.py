@@ -1,4 +1,4 @@
-"""NoxMusic application entry point."""
+"""AvyraMusic application entry point."""
 from .core.runtime import bot, players, log
 from .plugins import general, music, playback, admin, owner  # noqa: F401
 
@@ -9,7 +9,7 @@ def main() -> None:
         players.start()
         log.info("Started %s assistant account(s)", len(players.players))
     bot.start()
-    log.info("NoxMusic bot started")
+    log.info("AvyraMusic bot started")
     from pytgcalls import idle
     idle()
     bot.stop()

@@ -9,7 +9,7 @@ from pymongo.errors import PyMongoError
 
 from ..config import MONGO_DB_URI, DB_NAME
 
-log = logging.getLogger("noxmusic.storage")
+log = logging.getLogger("avyramusic.storage")
 _lock = RLock()
 _memory: dict[str, Any] = {
     "sudo": set(),

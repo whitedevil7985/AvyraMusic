@@ -7,7 +7,7 @@ def start_cmd(_, message):
     if message.from_user:
         register_user(message.from_user.id)
     send_reply(message, 
-        "<b>🎧 NoxMusic</b>\n\nYour group voice-chat music companion.\n\n"
+        "<b>🎧 AvyraMusic</b>\n\nYour group voice-chat music companion.\n\n"
         "Add me and an assistant account to your group, start a voice chat, then use <code>/play song name</code>.\n\n"
         f"<i>Version {__version__}</i>",
         parse_mode="html",
@@ -17,7 +17,7 @@ def start_cmd(_, message):
 @bot.on_message(filters.command(["help", "commands"]))
 def help_cmd(_, message):
     send_reply(message, 
-        "<b>🎧 NoxMusic Commands</b>\n\n"
+        "<b>🎧 AvyraMusic Commands</b>\n\n"
         "<b>Music</b>\n"
         "/play &lt;query&gt; — play or queue audio\n"
         "/fplay &lt;query&gt; — force play and clear queue\n"
@@ -43,4 +43,4 @@ def id_cmd(_, message):
 
 @bot.on_message(filters.command("ping"))
 def ping_cmd(_, message):
-    send_reply(message, f"<b>⚡ NoxMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode="html")
+    send_reply(message, f"<b>⚡ AvyraMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode="html")

@@ -6,7 +6,7 @@ def stats_cmd(_, message):
     data = storage_stats()
     active = sum(len(player.active_chats) for player in players.players)
     send_reply(message, 
-        "<b>📊 NoxMusic Stats</b>\n"
+        "<b>📊 AvyraMusic Stats</b>\n"
         f"Assistants: <code>{len(players.players)}</code>\n"
         f"Active voice chats: <code>{active}</code>\n"
         f"Sudo users: <code>{data['sudo']}</code>\n"

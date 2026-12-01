@@ -14,7 +14,7 @@ from yt_dlp import YoutubeDL
 from ..config import YOUTUBE_COOKIES, MUSIC_API_URL
 from ..core.queue import Track
 
-log = logging.getLogger("noxmusic.downloader")
+log = logging.getLogger("avyramusic.downloader")
 
 YDL_BASE = {
     "format": "bestaudio/best",
@@ -73,7 +73,7 @@ def resolve_telegram_audio(client, message, requester_id: int, requester_name: s
     suffix = Path(getattr(media, "file_name", None) or "").suffix.lower()
     if not re.fullmatch(r"\.[a-z0-9]{1,8}", suffix or ""):
         suffix = mimetypes.guess_extension(mime_type) or ".audio"
-    directory = tempfile.mkdtemp(prefix="noxmusic-")
+    directory = tempfile.mkdtemp(prefix="avyramusic-")
     target = os.path.join(directory, "telegram-track" + suffix)
     try:
         downloaded = client.download_media(message, file_name=target)

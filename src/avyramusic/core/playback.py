@@ -11,7 +11,7 @@ from pytgcalls.types import MediaStream
 
 from .queue import Track
 
-log = logging.getLogger("noxmusic.playback")
+log = logging.getLogger("avyramusic.playback")
 
 
 @dataclass
@@ -34,7 +34,7 @@ class PlaybackManager:
 
         for index, session in enumerate(sessions, start=1):
             client = Client(
-                f"noxmusic_assistant_{index}",
+                f"avyramusic_assistant_{index}",
                 api_id=api_id,
                 api_hash=api_hash,
                 session_string=session,
@@ -155,7 +155,7 @@ class PlaybackManager:
     def seek(self, chat_id: int, track: Track, seconds: int) -> None:
         player = self._chat_player.get(chat_id)
         if player is None:
-            raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
+            raise RuntimeError("No AvyraMusic assistant is currently assigned to this chat.")
         offset = max(0, int(seconds))
         if track.is_video:
             stream = MediaStream(track.url, headers=track.headers, ffmpeg_parameters=f"--start -ss {offset}")
@@ -169,7 +169,7 @@ class PlaybackManager:
             raise RuntimeError("Speed control is currently available for audio tracks only.")
         player = self._chat_player.get(chat_id)
         if player is None:
-            raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
+            raise RuntimeError("No AvyraMusic assistant is currently assigned to this chat.")
         offset = self._seek_offsets.get(chat_id, 0)
         player.calls.play(chat_id, self._audio_stream(track, offset, speed))
         self._speeds[chat_id] = speed
@@ -177,14 +177,14 @@ class PlaybackManager:
     def current_time(self, chat_id: int) -> int:
         player = self._chat_player.get(chat_id)
         if player is None:
-            raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
+            raise RuntimeError("No AvyraMusic assistant is currently assigned to this chat.")
         elapsed = player.calls.time(chat_id)
         return self._seek_offsets.get(chat_id, 0) + int((elapsed or 0) * self._speeds.get(chat_id, 1.0))
 
     def call_action(self, chat_id: int, action: str, *args) -> None:
         player = self._chat_player.get(chat_id)
         if player is None:
-            raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
+            raise RuntimeError("No AvyraMusic assistant is currently assigned to this chat.")
         method = getattr(player.calls, action, None)
         if not callable(method):
             raise RuntimeError(f"PyTgCalls does not support {action}.")

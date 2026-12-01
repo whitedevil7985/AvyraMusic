@@ -1,1 +1,1 @@
-worker: python -m noxmusic
+worker: python -m avyramusic

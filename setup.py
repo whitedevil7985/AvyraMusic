@@ -1,7 +1,7 @@
 from setuptools import find_packages, setup
 
 setup(
-    name="noxmusic",
+    name="avyramusic",
     version="0.1.0",
     description="Telegram group voice-chat music bot",
     package_dir={"": "src"},

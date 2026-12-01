@@ -1,11 +1,11 @@
-"""English/Hindi response localization for NoxMusic."""
+"""English/Hindi response localization for AvyraMusic."""
 from __future__ import annotations
 
 
 EXACT = {
     "Your group voice-chat music companion.": "Aapka group voice-chat music companion.",
     "Add me and an assistant account to your group, start a voice chat, then use <code>/play song name</code>.": "Mujhe aur assistant account ko group mein add karein, voice chat start karein, phir <code>/play song name</code> use karein.",
-    "🎧 NoxMusic Commands": "🎧 NoxMusic Commands",
+    "🎧 AvyraMusic Commands": "🎧 AvyraMusic Commands",
     "The queue is empty.": "Queue khaali hai.",
     "Usage: <code>/play song name or URL</code>": "Istemaal: <code>/play song name ya URL</code>",
     "User ID unavailable for anonymous admins.": "Anonymous admin ka User ID available nahi hai.",
@@ -36,8 +36,8 @@ EXACT = {
     "This command is owner-only.": "Yeh command sirf bot owner ke liye hai.",
     "Reply to a user or provide a numeric user ID.": "Kisi user ke message par reply karein ya numeric user ID dein.",
     "Anonymous admins cannot request tracks. Send the command from your personal account.": "Anonymous admin track request nahi kar sakte. Apne personal account se command bhejein.",
-    "🛠 NoxMusic is under maintenance. Please try again later.": "🛠 NoxMusic maintenance mein hai. Thodi der baad try karein.",
-    "Assistant session missing. Configure <code>STRING_SESSIONS</code> first.": "Assistant session nahi mili. Pehle <code>STRING_SESSIONS</code> configure karein.",
+    "🛠 AvyraMusic is under maintenance. Please try again later.": "🛠 AvyraMusic maintenance mein hai. Thodi der baad try karein.",
+    "Assistant session missing. Configure <code>SESSION, SESSION1, SESSION2, ...</code> first.": "Assistant session nahi mili. Pehle <code>STRING_SESSIONS</code> configure karein.",
     "Reply to an audio file or use <code>/play song name</code>.": "Audio file par reply karein ya <code>/play song name</code> use karein.",
     "Usage: /loop on|off": "Istemaal: /loop on|off",
     "Usage: /maintenance on|off|status": "Istemaal: /maintenance on|off|status",

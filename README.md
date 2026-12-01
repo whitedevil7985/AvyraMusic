@@ -1,14 +1,14 @@
 <div align="center">
 
-# 🎧 NoxMusic
+# 🎧 AvyraMusic
 
 ### A feature-rich Telegram group voice-chat music bot
 
 **Fast • Modular • Multi-Assistant • Heroku & VPS Ready**
 
 <p>
-  <a href="https://github.com/whitedevil7985/NoxMusic">
-    <img src="https://img.shields.io/badge/GitHub-NoxMusic-181717?style=for-the-badge&logo=github" alt="GitHub">
+  <a href="https://github.com/whitedevil7985/AvyraMusic">
+    <img src="https://img.shields.io/badge/GitHub-AvyraMusic-181717?style=for-the-badge&logo=github" alt="GitHub">
   </a>
   <a href="https://www.python.org/">
     <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+">
@@ -35,9 +35,9 @@
 
 ## ✨ About
 
-**NoxMusic** is a modular Python music bot for Telegram group voice chats. It is designed for queue-based playback, multiple assistant accounts, and deployment on **Heroku** or your own **VPS**.
+**AvyraMusic** is a modular Python music bot for Telegram group voice chats. It is designed for queue-based playback, multiple assistant accounts, and deployment on **Heroku** or your own **VPS**.
 
-NoxMusic is an independent project inspired by the feature set and workflows of YukkiMusic. It is not a line-for-line port.
+AvyraMusic is an independent project inspired by the feature set and workflows of YukkiMusic. It is not a line-for-line port.
 
 ## 🚀 Features
 
@@ -92,9 +92,9 @@ NoxMusic is an independent project inspired by the feature set and workflows of 
 The codebase follows a feature-based Python package layout to keep the bot maintainable and easy to extend.
 
 ```text
-NoxMusic/
+AvyraMusic/
 ├── .github/workflows/       # CI checks
-├── src/noxmusic/
+├── src/avyramusic/
 │   ├── core/                # Runtime, assistant manager and queue engine
 │   ├── database/            # MongoDB storage and fallback backend
 │   ├── platforms/           # YouTube and media-source resolvers
@@ -102,7 +102,7 @@ NoxMusic/
 │   ├── utils/               # Translations, time and environment helpers
 │   ├── config.py            # Environment configuration
 │   ├── main.py              # Application bootstrap and plugin loading
-│   └── __main__.py          # python -m noxmusic entry point
+│   └── __main__.py          # python -m avyramusic entry point
 ├── tests/                   # Automated tests
 ├── .env.example             # Environment variable template
 ├── Dockerfile               # VPS/container deployment
@@ -146,7 +146,7 @@ SESSION2=your_third_session
 SESSION3=your_fourth_session
 ```
 
-NoxMusic automatically reads `SESSION` first, then numbered variables in numeric order. Empty values are ignored, gaps are allowed, and duplicate session strings are skipped. You only need to add as many assistant accounts as you want to use — **no comma-separated session list is needed**.
+AvyraMusic automatically reads `SESSION` first, then numbered variables in numeric order. Empty values are ignored, gaps are allowed, and duplicate session strings are skipped. You only need to add as many assistant accounts as you want to use — **no comma-separated session list is needed**.
 
 > [!IMPORTANT]
 > Every session must belong to a different Telegram user account. Keep session strings, bot tokens, API hashes and cookies private. Never commit real credentials to GitHub.
@@ -157,7 +157,7 @@ NoxMusic automatically reads `SESSION` first, then numbered variables in numeric
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python -m noxmusic
+python -m avyramusic
 ```
 
 ## ☁️ Deployment
@@ -186,7 +186,7 @@ python -m pytest -q
 
 ## ⚠️ Development status
 
-NoxMusic is under active development. GitHub CI tests verify code-level behavior, but they do not replace a live Telegram group voice-chat test. In particular, verify audio/video streaming and assistant failover in your own test group before production use. Video speed changes are not supported; seek and seek-back restart the current source at the requested timestamp using FFmpeg.
+AvyraMusic is under active development. GitHub CI tests verify code-level behavior, but they do not replace a live Telegram group voice-chat test. In particular, verify audio/video streaming and assistant failover in your own test group before production use. Video speed changes are not supported; seek and seek-back restart the current source at the requested timestamp using FFmpeg.
 
 ---
 
@@ -194,7 +194,7 @@ NoxMusic is under active development. GitHub CI tests verify code-level behavior
 
 <div align="center">
 
-### Made with ❤️ by the NoxMusic developer
+### Made with ❤️ by the AvyraMusic developer
 
 <a href="https://t.me/Noxairex">
   <img src="https://img.shields.io/badge/Telegram-Contact%20Developer-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Contact Developer on Telegram">
@@ -208,8 +208,8 @@ NoxMusic is under active development. GitHub CI tests verify code-level behavior
 
 <div align="center">
 
-**⭐ If you find NoxMusic useful, consider giving this repository a star!**
+**⭐ If you find AvyraMusic useful, consider giving this repository a star!**
 
-<sub>© NoxMusic • Open-source project</sub>
+<sub>© AvyraMusic • Open-source project</sub>
 
 </div>

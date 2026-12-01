@@ -1,4 +1,4 @@
-"""Environment helpers for NoxMusic."""
+"""Environment helpers for AvyraMusic."""
 from __future__ import annotations
 
 import os

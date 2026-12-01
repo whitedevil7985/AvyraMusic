@@ -18,9 +18,9 @@ from ..utils.i18n import translate
 from ..utils.time import parse_timestamp, format_timestamp
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
-log = logging.getLogger("noxmusic")
+log = logging.getLogger("avyramusic")
 
-bot = Client("noxmusic_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
+bot = Client("avyramusic_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
 players = PlaybackManager(API_ID, API_HASH, ASSISTANT_SESSIONS)
 
 

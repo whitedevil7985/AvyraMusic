@@ -12,7 +12,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -e . pytest
-      - run: python -m compileall -q noxmusic tests
+      - run: python -m compileall -q src/avyramusic tests
       - run: python -m pytest -q
         env:
           PYTHONPATH: .
