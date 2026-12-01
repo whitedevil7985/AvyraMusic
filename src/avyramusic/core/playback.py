@@ -99,6 +99,19 @@ class PlaybackManager:
             except Exception:
                 log.exception("Failed to stop assistant %s", player.client.name)
 
+    def assistant_label(self, chat_id: int) -> str | None:
+        """Return the Telegram identity of the assistant assigned to a chat."""
+        with self._lock:
+            player = self._chat_player.get(chat_id)
+            if player is None:
+                return None
+            try:
+                account = player.client.get_me()
+                return f"@{account.username}" if account.username else account.first_name
+            except Exception:
+                log.debug("Could not resolve assistant identity for chat %s", chat_id, exc_info=True)
+                return player.client.name
+
     def _candidates(self, chat_id: int) -> list[AssistantPlayer]:
         assigned = self._chat_player.get(chat_id)
         ordered = sorted(self.players, key=lambda item: len(item.active_chats))
