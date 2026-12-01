@@ -125,3 +125,28 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
         if provider_track:
             return provider_track
         raise
+
+def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
+    """Resolve a video-capable URL (up to 720p) for PyTgCalls."""
+    options = dict(YDL_BASE)
+    options["format"] = "best[height<=720]/best"
+    with YoutubeDL(options) as ydl:
+        info = ydl.extract_info(query, download=False)
+        if info and "entries" in info:
+            info = next((entry for entry in info["entries"] if entry), None)
+        if not info:
+            raise ValueError("No playable video result was found.")
+        stream_url = info.get("url")
+        if not stream_url:
+            formats = info.get("requested_formats") or []
+            stream_url = formats[0].get("url") if formats else None
+        if not stream_url:
+            raise ValueError("The source did not return a video stream.")
+        return Track(
+            title=info.get("title") or "Unknown video",
+            url=stream_url,
+            duration=int(info.get("duration") or 0),
+            requester_id=requester_id,
+            requester_name=requester_name,
+            webpage_url=info.get("webpage_url") or query,
+        )
