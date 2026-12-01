@@ -267,6 +267,8 @@ def seekback_cmd(_, message):
     current = queues.current(message.chat.id)
     if not current:
         return send_reply(message, "Nothing is playing right now.")
+    if current.duration <= 0:
+        return send_reply(message, "Seek-back is unavailable for live streams.")
     try:
         seconds = parse_timestamp(message.command[1]) if len(message.command) > 1 else 10
         if seconds <= 0:
