@@ -4,7 +4,7 @@ from .plugins import general, music, playback, admin, owner  # noqa: F401
 
 def main() -> None:
     if not players.available:
-        log.warning("STRING_SESSIONS is empty; voice playback is disabled")
+        log.warning("No assistant sessions configured (SESSION, SESSION1, ...); voice playback is disabled")
     else:
         players.start()
         log.info("Started %s assistant account(s)", len(players.players))

@@ -101,7 +101,7 @@ class PlaybackManager:
 
     def play(self, chat_id: int, track: Track) -> None:
         if not self.players:
-            raise RuntimeError("No assistant session configured. Add STRING_SESSIONS.")
+            raise RuntimeError("No assistant session configured. Set SESSION, SESSION1, SESSION2, ... in the environment.")
         last_error: Exception | None = None
         with self._lock:
             for player in self._candidates(chat_id):

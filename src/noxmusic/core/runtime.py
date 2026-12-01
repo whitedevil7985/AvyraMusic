@@ -8,7 +8,7 @@ from pyrogram.enums import ChatMemberStatus
 from pytgcalls import idle
 
 from .. import __version__
-from ..config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, STRING_SESSIONS, LOG_LEVEL
+from ..config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, ASSISTANT_SESSIONS, LOG_LEVEL
 from ..platforms.youtube import resolve_track, resolve_video_track, resolve_telegram_audio
 import os
 from .playback import PlaybackManager
@@ -21,7 +21,7 @@ logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(a
 log = logging.getLogger("noxmusic")
 
 bot = Client("noxmusic_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
-players = PlaybackManager(API_ID, API_HASH, STRING_SESSIONS)
+players = PlaybackManager(API_ID, API_HASH, ASSISTANT_SESSIONS)
 
 
 def send_reply(message, text, *args, **kwargs):
