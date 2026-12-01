@@ -1,5 +1,6 @@
 """Start, help and basic utility commands."""
 from ._common import *
+from .. import __version__
 
 @bot.on_message(filters.command("start") & filters.private)
 def start_cmd(_, message):
