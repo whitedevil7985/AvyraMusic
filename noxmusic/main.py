@@ -153,7 +153,7 @@ def play_cmd(_, message):
     track = None
     try:
         requester_name = message.from_user.first_name or "Listener"
-        command = message.command[0].lower()
+        command = command_name
         if not query and replied:
             track = resolve_telegram_audio(bot, replied, message.from_user.id, requester_name)
         elif command in ("vplay", "fvplay"):
