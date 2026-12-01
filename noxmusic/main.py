@@ -25,11 +25,11 @@ players = PlaybackManager(API_ID, API_HASH, STRING_SESSIONS)
 
 def send_reply(message, text, *args, **kwargs):
     """Send a response in the language configured for this group."""
-    return message.reply_text(translate(message.chat.id, text), *args, **kwargs)
+    return message.reply_text(translate(message.chat.id, text, get_setting(f"language:{message.chat.id}", "en")), *args, **kwargs)
 
 
 def edit_status(message, status, text, *args, **kwargs):
-    return status.edit_text(translate(message.chat.id, text), *args, **kwargs)
+    return status.edit_text(translate(message.chat.id, text, get_setting(f"language:{message.chat.id}", "en")), *args, **kwargs)
 
 
 def mention(user) -> str:
