@@ -56,6 +56,20 @@ class ChatQueue:
             self._pending[chat_id].clear()
             self._current.pop(chat_id, None)
 
+    def peek_next(self, chat_id: int) -> Track | None:
+        """Return the next queued track without changing queue state."""
+        with self.lock(chat_id):
+            return self._pending[chat_id][0] if self._pending[chat_id] else None
+
+    def promote_next(self, chat_id: int) -> Track | None:
+        """Promote the next track after the voice adapter accepted playback."""
+        with self.lock(chat_id):
+            if not self._pending[chat_id]:
+                self._current.pop(chat_id, None)
+                return None
+            self._current[chat_id] = self._pending[chat_id].popleft()
+            return self._current[chat_id]
+
     def skip_pending(self, chat_id: int, count: int = 1) -> Track | None:
         with self.lock(chat_id):
             for _ in range(max(0, count - 1)):
