@@ -1,0 +1,58 @@
+{
+  "name": "avyra-music",
+  "description": "AvyraMusic Telegram group voice-chat music bot",
+  "keywords": ["telegram", "music", "python", "pytgcalls"],
+  "stack": "container",
+  "env": {
+    "API_ID": {
+      "description": "Telegram API ID from my.telegram.org",
+      "required": true
+    },
+    "API_HASH": {
+      "description": "Telegram API hash from my.telegram.org",
+      "required": true
+    },
+    "BOT_TOKEN": {
+      "description": "Telegram bot token from @BotFather",
+      "required": true
+    },
+    "OWNER_ID": {
+      "description": "Numeric Telegram user ID of the bot owner",
+      "required": true
+    },
+    "SESSION": {
+      "description": "Primary Pyrogram assistant session string",
+      "required": true
+    },
+    "SESSION1": {
+      "description": "Optional second assistant session string",
+      "required": false
+    },
+    "SESSION2": {
+      "description": "Optional third assistant session string",
+      "required": false
+    },
+    "SESSION3": {
+      "description": "Optional fourth assistant session string",
+      "required": false
+    },
+    "MONGO_DB_URI": {
+      "description": "Optional MongoDB connection URI",
+      "required": false
+    },
+    "DB_NAME": {
+      "description": "MongoDB database name",
+      "value": "avyramusic",
+      "required": false
+    },
+    "MUSIC_API_URL": {
+      "description": "Optional fallback music API URL",
+      "required": false
+    },
+    "LOG_LEVEL": {
+      "description": "Logging level",
+      "value": "INFO",
+      "required": false
+    }
+  }
+}
