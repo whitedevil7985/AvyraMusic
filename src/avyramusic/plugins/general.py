@@ -52,10 +52,7 @@ def start_cmd(client, message):
     username = client.get_me().username
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton("➕ Add to Group", url=f"https://t.me/{username}?startgroup=true")],
-        [
-            InlineKeyboardButton("📖 Help & Commands", callback_data="avyra_help"),
-            InlineKeyboardButton("💻 Source Code", url="https://github.com/whitedevil7985/AvyraMusic"),
-        ],
+        [InlineKeyboardButton("📖 Help & Commands", callback_data="avyra_help")],
         [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
     ])
     send_reply(message, START_TEXT.format(name=name, version=__version__), parse_mode="html", reply_markup=keyboard)
