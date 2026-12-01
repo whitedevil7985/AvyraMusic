@@ -99,6 +99,32 @@ def start_cmd(_, message):
     )
 
 
+@bot.on_message(filters.command(["help", "commands"]))
+def help_cmd(_, message):
+    message.reply_text(
+        "<b>🎧 NoxMusic Commands</b>\n\n"
+        "<b>Music</b>\n"
+        "/play <query> — play or queue audio\n"
+        "/fplay <query> — force play and clear queue\n"
+        "/vplay <query> — play video\n"
+        "/fvplay <query> — force video playback\n"
+        "/queue, /skip, /remove, /move, /clear\n\n"
+        "<b>Playback</b>\n"
+        "/pause, /resume, /stop, /loop on|off\n"
+        "/volume 1-200, /mute, /unmute\n\n"
+        "<b>Settings</b>\n"
+        "/playmode everyone|admin, /adminmode on|off, /lang en|hi\n\n"
+        "Reply to an audio/voice file with /play to stream it.",
+        parse_mode="html",
+    )
+
+
+@bot.on_message(filters.command("id"))
+def id_cmd(_, message):
+    user_line = f"User ID: <code>{message.from_user.id}</code>" if message.from_user else "User ID unavailable for anonymous admins."
+    message.reply_text(f"Chat ID: <code>{message.chat.id}</code>\n{user_line}", parse_mode="html")
+
+
 @bot.on_message(filters.command("ping"))
 def ping_cmd(_, message):
     message.reply_text(f"<b>⚡ NoxMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode="html")
@@ -106,10 +132,15 @@ def ping_cmd(_, message):
 
 @bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay"]) & filters.group)
 def play_cmd(_, message):
+    if not message.from_user:
+        return message.reply_text("Anonymous admins cannot request tracks. Send the command from your personal account.")
     if len(message.command) < 2 and not message.reply_to_message:
         return message.reply_text("Usage: <code>/play song name or URL</code>", parse_mode="html")
     if get_setting("maintenance", False) and message.from_user.id != OWNER_ID:
         return message.reply_text("🛠 NoxMusic is under maintenance. Please try again later.")
+    command_name = message.command[0].lower().split("@", 1)[0]
+    if command_name in ("fplay", "fvplay") and not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins and authorized users can force-play.")
     if get_setting(f"playmode:{message.chat.id}", "everyone") == "admin" and not is_admin(bot, message.chat.id, message.from_user.id):
         return message.reply_text("Only group admins and authorized users can play music.")
     if not players.available:
@@ -132,7 +163,7 @@ def play_cmd(_, message):
         chat_id = message.chat.id
         with queues.lock(chat_id):
             current, pending = queues.snapshot(chat_id)
-            force = message.command[0].lower() in ("fplay", "fvplay")
+            force = command_name in ("fplay", "fvplay")
             if current is None or force:
                 try:
                     start_track(chat_id, track)
@@ -175,7 +206,7 @@ def queue_cmd(_, message):
 
 @bot.on_message(filters.command("skip") & filters.group)
 def skip_cmd(_, message):
-    if not is_admin(bot, message.chat.id, message.from_user.id):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
         return message.reply_text("Only group admins can skip tracks.")
     chat_id = message.chat.id
     with queues.lock(chat_id):
