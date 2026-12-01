@@ -6,7 +6,7 @@ import mimetypes
 import re
 import tempfile
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import requests
 from yt_dlp import YoutubeDL
@@ -162,11 +162,42 @@ def resolve_telegram_audio(client, message, requester_id: int, requester_name: s
         raise
 
 
+def _youtube_video_id(query: str) -> str | None:
+    """Extract a video ID from common YouTube URL formats without contacting YouTube."""
+    try:
+        parsed = urlparse(query.strip())
+        host = (parsed.hostname or "").lower()
+        if host in {"youtu.be", "www.youtu.be"}:
+            candidate = parsed.path.strip("/").split("/")[0]
+        elif host.endswith("youtube.com") or host.endswith("youtube-nocookie.com"):
+            if parsed.path == "/watch":
+                candidate = parse_qs(parsed.query).get("v", [""])[0]
+            else:
+                parts = [part for part in parsed.path.split("/") if part]
+                candidate = parts[1] if len(parts) >= 2 and parts[0] in {"shorts", "embed", "live", "v"} else ""
+        else:
+            return None
+        return candidate if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate or "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
     """Prefer the configured fast provider, then fall back to yt-dlp."""
     provider_track = _provider_track(query, requester_id, requester_name)
     if provider_track:
         return provider_track
+
+    # For direct YouTube links, try Ananya before yt-dlp metadata extraction.
+    # This avoids YouTube's "Sign in to confirm you're not a bot" gate.
+    video_id = _youtube_video_id(query)
+    if video_id and ANANYA_API_KEY:
+        api_track = _download_ananya_track(
+            video_id, query, query, 0, requester_id, requester_name
+        )
+        if api_track:
+            log.info("Resolved audio through Ananya API before yt-dlp: video_id=%s", video_id)
+            return api_track
 
     try:
         with YoutubeDL(dict(YDL_BASE)) as ydl:
@@ -199,6 +230,15 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
 
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
     """Resolve a video-capable URL (up to 720p) for PyTgCalls."""
+    video_id = _youtube_video_id(query)
+    if video_id and ANANYA_API_KEY:
+        api_track = _download_ananya_track(
+            video_id, query, query, 0, requester_id, requester_name, video=True
+        )
+        if api_track:
+            log.info("Resolved video through Ananya API before yt-dlp: video_id=%s", video_id)
+            return api_track
+
     options = dict(YDL_BASE)
     options["format"] = "best[height<=720][ext=mp4]/best[height<=720]/best"
     with YoutubeDL(options) as ydl:
