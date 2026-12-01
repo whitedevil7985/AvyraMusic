@@ -45,6 +45,13 @@ def start_track(chat_id: int, track: Track) -> None:
 def handle_stream_end(chat_id: int) -> None:
     """Advance a chat queue after PyTgCalls reports that its stream ended."""
     with queues.lock(chat_id):
+        current = queues.current(chat_id)
+        if current and get_setting(f"loop:{chat_id}", False):
+            try:
+                start_track(chat_id, current)
+                return
+            except Exception:
+                log.exception("Loop replay failed in chat %s", chat_id)
         while True:
             next_track = queues.promote_next(chat_id)
             if next_track is None:
@@ -86,6 +93,8 @@ def play_cmd(_, message):
         return message.reply_text("Usage: <code>/play song name or URL</code>", parse_mode="html")
     if get_setting("maintenance", False) and message.from_user.id != OWNER_ID:
         return message.reply_text("🛠 NoxMusic is under maintenance. Please try again later.")
+    if get_setting(f"playmode:{message.chat.id}", "everyone") == "admin" and not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins and authorized users can play music.")
     if not players.available:
         return message.reply_text("Assistant session missing. Configure <code>STRING_SESSIONS</code> first.", parse_mode="html")
     query = " ".join(message.command[1:]).strip()
@@ -186,6 +195,87 @@ def stop_cmd(_, message):
     except Exception as exc:
         message.reply_text(f"Stop failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
+
+
+
+@bot.on_message(filters.command("remove") & filters.group)
+def remove_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins can edit the queue.")
+    try:
+        position = int(message.command[1]) if len(message.command) > 1 else 0
+        track = queues.remove_at(message.chat.id, position)
+        message.reply_text(f"🗑 Removed: <b>{html.escape(track.title)}</b>", parse_mode="html")
+    except (ValueError, IndexError) as exc:
+        message.reply_text(f"Remove failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("move") & filters.group)
+def move_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins can edit the queue.")
+    try:
+        source, target = int(message.command[1]), int(message.command[2])
+        queues.move(message.chat.id, source, target)
+        message.reply_text(f"↕️ Moved queue item {source} to {target}.")
+    except (ValueError, IndexError) as exc:
+        message.reply_text(f"Move failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("clear") & filters.group)
+def clear_queue_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins can clear the queue.")
+    count = queues.clear_pending(message.chat.id)
+    message.reply_text(f"🧹 Cleared {count} pending track(s). Current playback continues.")
+
+
+@bot.on_message(filters.command("loop") & filters.group)
+def loop_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins can change loop mode.")
+    value = message.command[1].lower() if len(message.command) > 1 else "on"
+    if value not in ("on", "off"):
+        return message.reply_text("Usage: /loop on|off")
+    enabled = value == "on"
+    set_setting(f"loop:{message.chat.id}", enabled)
+    message.reply_text(f"🔁 Loop mode: <b>{'ON' if enabled else 'OFF'}</b>", parse_mode="html")
+
+
+@bot.on_message(filters.command("volume") & filters.group)
+def volume_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins can change volume.")
+    try:
+        volume = int(message.command[1])
+        if not 1 <= volume <= 200:
+            raise ValueError("Volume must be between 1 and 200")
+        players.call_action(message.chat.id, "change_volume_call", volume)
+        message.reply_text(f"🔊 Volume set to <b>{volume}%</b>.", parse_mode="html")
+    except (ValueError, IndexError, RuntimeError) as exc:
+        message.reply_text(f"Volume failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("mute") & filters.group)
+def mute_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins can mute playback.")
+    try:
+        players.call_action(message.chat.id, "change_volume_call", 0)
+        message.reply_text("🔇 Playback muted.")
+    except Exception as exc:
+        message.reply_text(f"Mute failed: <code>{html.escape(str(exc)[:200])}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("unmute") & filters.group)
+def unmute_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins can unmute playback.")
+    try:
+        players.call_action(message.chat.id, "change_volume_call", 100)
+        message.reply_text("🔊 Playback unmuted.")
+    except Exception as exc:
+        message.reply_text(f"Unmute failed: <code>{html.escape(str(exc)[:200])}</code>", parse_mode="html")
 
 
 def _target_user(message) -> int | None:
