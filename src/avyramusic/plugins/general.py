@@ -1,6 +1,7 @@
 """Start, help and basic utility commands."""
 import html
 from pyrogram import filters
+from pyrogram.enums import ParseMode
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from ._common import *
 from .. import __version__
@@ -108,7 +109,7 @@ def start_cmd(client, message):
         ],
         [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
     ])
-    send_reply(message, START_TEXT.format(name=name, version=__version__), parse_mode="html", reply_markup=keyboard)
+    send_reply(message, START_TEXT.format(name=name, version=__version__), parse_mode=ParseMode.HTML, reply_markup=keyboard)
 
 
 @bot.on_callback_query(filters.regex("^avyra_help(?::(admins|public|owner|sudoers))?$"))
