@@ -7,6 +7,7 @@ from typing import Callable
 
 from pyrogram import Client
 from pytgcalls import PyTgCalls, filters as call_filters
+from pytgcalls.types import MediaStream
 
 from .queue import Track
 
@@ -102,7 +103,8 @@ class PlaybackManager:
         with self._lock:
             for player in self._candidates(chat_id):
                 try:
-                    player.calls.play(chat_id, track.url)
+                    stream = MediaStream(track.url) if track.is_video else track.url
+                    player.calls.play(chat_id, stream)
                     previous = self._chat_player.get(chat_id)
                     if previous and previous is not player:
                         previous.active_chats.discard(chat_id)
@@ -127,7 +129,7 @@ class PlaybackManager:
         with self._lock:
             player = self._chat_player.get(chat_id)
             if player is None:
-                raise RuntimeError("No active NoxMusic voice chat for this group.")
+                return
             try:
                 player.calls.leave_call(chat_id)
             finally:
