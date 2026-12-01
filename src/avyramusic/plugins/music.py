@@ -1,5 +1,6 @@
 """Track search, playback requests and queue editing commands."""
 from ._common import *
+from ..core.runtime import notify_track_started
 
 @bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay"]) & filters.group)
 def play_cmd(_, message):
@@ -44,6 +45,7 @@ def play_cmd(_, message):
                         for queued in pending:
                             cleanup_track(queued)
                     queues.set_current(chat_id, track)
+                    notify_track_started(chat_id, track, message.chat.title)
                     edit_status(message, status, 
                         f"<b>▶️ Now Playing</b>\n{html.escape(track.title)}\n\nRequested by {mention(message.from_user)}",
                         parse_mode="html",
@@ -87,6 +89,7 @@ def skip_cmd(_, message):
             if next_track:
                 start_track(chat_id, next_track)
                 queues.promote_next(chat_id)
+                notify_track_started(chat_id, next_track, message.chat.title)
                 cleanup_track(current)
                 send_reply(message, f"⏭️ Skipped. Now playing: <b>{html.escape(next_track.title)}</b>", parse_mode="html")
             else:
