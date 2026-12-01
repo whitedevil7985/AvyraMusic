@@ -29,6 +29,8 @@ class PlaybackManager:
         self._chat_player: dict[int, AssistantPlayer] = {}
         self._lock = RLock()
         self._on_end: Callable[[int], None] | None = None
+        self._seek_offsets: dict[int, int] = {}
+        self._speeds: dict[int, float] = {}
 
         for index, session in enumerate(sessions, start=1):
             client = Client(
@@ -120,11 +122,52 @@ class PlaybackManager:
                         previous.active_chats.discard(chat_id)
                     self._chat_player[chat_id] = player
                     player.active_chats.add(chat_id)
+                    self._seek_offsets[chat_id] = 0
+                    self._speeds[chat_id] = 1.0
                     return
                 except Exception as exc:
                     last_error = exc
                     log.warning("Assistant %s could not play chat %s: %s", player.client.name, chat_id, exc)
             raise RuntimeError(f"All configured assistants failed: {last_error}")
+
+    def _audio_stream(self, track: Track, offset: int, speed: float = 1.0) -> MediaStream:
+        parameters = f"--start -ss {max(0, int(offset))}"
+        if speed != 1.0:
+            parameters += f" --audio --mid -af atempo={speed:g}"
+        return MediaStream(
+            track.url,
+            audio_flags=MediaStream.Flags.REQUIRED,
+            video_flags=MediaStream.Flags.IGNORE,
+            ffmpeg_parameters=parameters,
+        )
+
+    def seek(self, chat_id: int, track: Track, seconds: int) -> None:
+        player = self._chat_player.get(chat_id)
+        if player is None:
+            raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
+        stream = MediaStream(
+            track.url,
+            ffmpeg_parameters=f"--start -ss {max(0, int(seconds))}",
+        )
+        player.calls.play(chat_id, stream)
+        self._seek_offsets[chat_id] = max(0, int(seconds))
+
+    def set_speed(self, chat_id: int, track: Track, speed: float) -> None:
+        if track.is_video:
+            raise RuntimeError("Speed control is currently available for audio tracks only.")
+        player = self._chat_player.get(chat_id)
+        if player is None:
+            raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
+        offset = self._seek_offsets.get(chat_id, 0)
+        player.calls.play(chat_id, self._audio_stream(track, offset, speed))
+        self._speeds[chat_id] = speed
+
+    def current_time(self, chat_id: int) -> int:
+        player = self._chat_player.get(chat_id)
+        if player is None:
+            raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
+        elapsed = player.calls.time(chat_id)
+        return self._seek_offsets.get(chat_id, 0) + int(elapsed or 0)
 
     def call_action(self, chat_id: int, action: str, *args) -> None:
         player = self._chat_player.get(chat_id)
@@ -145,3 +188,5 @@ class PlaybackManager:
             finally:
                 player.active_chats.discard(chat_id)
                 self._chat_player.pop(chat_id, None)
+                self._seek_offsets.pop(chat_id, None)
+                self._speeds.pop(chat_id, None)
