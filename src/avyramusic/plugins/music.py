@@ -1,7 +1,7 @@
 """Track search, playback requests and queue editing commands."""
 from ._common import *
 from ..core.runtime import notify_track_started
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LinkPreviewOptions
 from pyrogram.enums import ParseMode
 
 
@@ -56,6 +56,7 @@ def _edit_track_status(message, status, track, heading, requester, keyboard):
         _track_message(track, heading, requester),
         parse_mode=ParseMode.HTML,
         reply_markup=keyboard,
+        link_preview_options=LinkPreviewOptions(is_disabled=True),
     )
 
 
@@ -91,6 +92,7 @@ def track_control_callback(_, query):
                 _track_message(next_track, "Started streaming", next_track.requester_name),
                 parse_mode="html",
                 reply_markup=_playing_keyboard(chat_id),
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
             )
             return
         if action == "stop":
@@ -142,6 +144,7 @@ def track_control_callback(_, query):
                 _track_message(next_track, "Started streaming", next_track.requester_name),
                 parse_mode="html",
                 reply_markup=_playing_keyboard(chat_id),
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
             )
     except Exception as exc:
         log.exception("Playback button action failed: %s", action)
@@ -225,7 +228,7 @@ def queue_cmd(_, message):
         lines.append(f"\n<code>{index}.</code> {html.escape(track.title)}")
     if len(pending) > 10:
         lines.append(f"\n…and {len(pending) - 10} more")
-    send_reply(message, "".join(lines), parse_mode="html")
+    send_reply(message, "".join(lines), parse_mode="html", link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
 @bot.on_message(filters.command("skip") & filters.group)
