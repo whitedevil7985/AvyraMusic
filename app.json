@@ -45,6 +45,15 @@
       "value": "avyramusic",
       "required": false
     },
+    "ANANYA_API_URL": {
+      "description": "Ananya media download API base URL",
+      "value": "https://ananyaxmusic-h-2fcc6ccbfb4f.herokuapp.com",
+      "required": false
+    },
+    "ANANYA_API_KEY": {
+      "description": "Private API key for the Ananya media download API",
+      "required": false
+    },
     "MUSIC_API_URL": {
       "description": "Optional fallback music API URL",
       "required": false
