@@ -106,7 +106,17 @@ class PlaybackManager:
         with self._lock:
             for player in self._candidates(chat_id):
                 try:
-                    stream = MediaStream(track.url) if track.is_video else track.url
+                    if track.is_video:
+                        stream = MediaStream(track.url, headers=track.headers)
+                    elif track.headers:
+                        stream = MediaStream(
+                            track.url,
+                            audio_flags=MediaStream.Flags.REQUIRED,
+                            video_flags=MediaStream.Flags.IGNORE,
+                            headers=track.headers,
+                        )
+                    else:
+                        stream = track.url
                     player.calls.play(chat_id, stream)
                     previous = self._chat_player.get(chat_id)
                     if previous and previous is not player:
@@ -138,6 +148,7 @@ class PlaybackManager:
             track.url,
             audio_flags=MediaStream.Flags.REQUIRED,
             video_flags=MediaStream.Flags.IGNORE,
+            headers=track.headers,
             ffmpeg_parameters=parameters,
         )
 
@@ -147,7 +158,7 @@ class PlaybackManager:
             raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
         offset = max(0, int(seconds))
         if track.is_video:
-            stream = MediaStream(track.url, ffmpeg_parameters=f"--start -ss {offset}")
+            stream = MediaStream(track.url, headers=track.headers, ffmpeg_parameters=f"--start -ss {offset}")
         else:
             stream = self._audio_stream(track, offset, self._speeds.get(chat_id, 1.0))
         player.calls.play(chat_id, stream)
