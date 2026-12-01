@@ -31,7 +31,7 @@ def _playing_keyboard(chat_id):
         [
             InlineKeyboardButton("⏭", callback_data="avym:skip"),
             InlineKeyboardButton("⏹", callback_data="avym:stop"),
-            InlineKeyboardButton("⏸", callback_data="avym:pause"),
+            InlineKeyboardButton("▶️" if get_setting(f"paused:{chat_id}", False) else "⏸", callback_data="avym:resume" if get_setting(f"paused:{chat_id}", False) else "avym:pause"),
         ],
         [
             InlineKeyboardButton("➕", callback_data="avym:queue"),
@@ -105,8 +105,10 @@ def track_control_callback(_, query):
             msg.edit_text("⏹️ <b>Playback stopped and queue cleared.</b>", parse_mode="html")
             return
         if action in ("pause", "resume"):
-            players.call_action(chat_id, "pause" if action == "pause" else "resume")
-            query.answer("Paused." if action == "pause" else "Resumed.")
+            paused = action == "pause"
+            players.call_action(chat_id, "pause" if paused else "resume")
+            set_setting(f"paused:{chat_id}", paused)
+            query.answer("Paused." if paused else "Resumed.")
             msg.edit_reply_markup(_playing_keyboard(chat_id))
             return
         if action == "queue":
