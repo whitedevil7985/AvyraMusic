@@ -47,3 +47,12 @@ def test_track_keeps_temporary_media_cleanup_path():
         cleanup_path="/tmp/noxmusic/track.mp3",
     )
     assert item.cleanup_path == item.url
+
+
+def test_track_video_flag_defaults_to_audio():
+    assert track("audio").is_video is False
+
+
+def test_video_track_flag_is_preserved():
+    item = Track(title="video", url="https://example.test/video.mp4", is_video=True)
+    assert item.is_video is True
