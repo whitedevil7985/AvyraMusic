@@ -25,9 +25,9 @@ def main() -> None:
             try:
                 bot.send_message(
                     LOGGER_ID,
-                    f"🟢 <b>AVYRAMUSIC BOT STARTED</b>\\n"
-                    f"🤖 Account: {username}\\n"
-                    f"🆔 Bot ID: <code>{account.id}</code>\\n"
+                    f"🟢 <b>AVYRAMUSIC BOT STARTED</b>\n"
+                    f"🤖 Account: {username}\n"
+                    f"🆔 Bot ID: <code>{account.id}</code>\n"
                     f"🕒 Time: <code>{started_at}</code>",
                     parse_mode=ParseMode.HTML,
                 )
@@ -36,10 +36,10 @@ def main() -> None:
                     assistant_name = f"@{assistant.username}" if assistant.username else assistant.first_name
                     bot.send_message(
                         LOGGER_ID,
-                        f"🟢 <b>ASSISTANT STARTED</b>\\n"
-                        f"👤 Session: <code>{player.client.name}</code>\\n"
-                        f"Account: {assistant_name}\\n"
-                        f"🆔 User ID: <code>{assistant.id}</code>\\n"
+                        f"🟢 <b>ASSISTANT STARTED</b>\n"
+                        f"👤 Session: <code>{player.client.name}</code>\n"
+                        f"Account: {assistant_name}\n"
+                        f"🆔 User ID: <code>{assistant.id}</code>\n"
                         f"🕒 Time: <code>{started_at}</code>",
                         parse_mode=ParseMode.HTML,
                     )
