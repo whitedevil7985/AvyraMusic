@@ -88,7 +88,7 @@ def play_cmd(_, message):
                 try:
                     start_track(chat_id, track)
                     # Set current only after the call adapter accepts the stream.
-                    queues._current[chat_id] = track
+                    queues.set_current(chat_id, track)
                     status.edit_text(f"<b>▶️ Now Playing</b>\n{track.title}\n\nRequested by {mention(message.from_user)}", parse_mode="html")
                 except Exception as exc:
                     status.edit_text(f"Couldn't start voice chat: <code>{str(exc)[:300]}</code>", parse_mode="html")
