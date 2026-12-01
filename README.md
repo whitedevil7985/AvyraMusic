@@ -6,16 +6,20 @@ NoxMusic is an independent implementation inspired by the feature set and workfl
 
 ## Current implementation
 
-- YouTube search and URL resolution through yt-dlp.
+- YouTube audio search and URL resolution through yt-dlp.
+- Video-capable YouTube URL resolution through `/vplay` and `/fvplay` (source availability/Telegram video-call support must be runtime-tested).
 - Optional HTTP music-provider fallback using `MUSIC_API_URL`.
 - Group playback with per-chat queue isolation.
 - Automatic next-track advancement on PyTgCalls stream-end events.
 - Multiple assistant sessions with least-active selection and retry/failover.
-- Queue commands: `/play`, `/fplay`, `/queue`, `/skip`, `/remove`, `/move`, `/clear`.
+- Queue commands: `/play`, `/fplay`, `/vplay`, `/fvplay`, `/queue`, `/skip`, `/remove`, `/move`, `/clear`.
+- Replied Telegram audio/voice/audio-document playback with temporary-file cleanup.
+- Owner-only `/broadcast` to users who have previously started the bot.
+- `/lang en|hi` stores a per-group language preference; full translated response catalog is not yet implemented.
 - Playback commands: `/pause`, `/resume`, `/stop`, `/end`, `/loop`, `/volume`, `/mute`, `/unmute`.
 - Owner controls: `/addsudo`, `/delsudo`, `/addauth`, `/delauth`, `/maintenance`.
 - Group controls: `/adminmode`, `/playmode`.
-- MongoDB-backed sudo/auth lists and settings, with process-local fallback if MongoDB is not configured or unavailable.
+- MongoDB-backed sudo/auth lists, settings and registered private users, with process-local fallback if MongoDB is not configured or unavailable.
 - GitHub Actions test workflow, Dockerfile and Heroku Procfile.
 
 ## Setup
@@ -59,6 +63,6 @@ python -m noxmusic
 
 ## Important limitations
 
-This repository is still under active development. Telegram replied-media streaming, video playback, seek/speed controls, broadcast, language packs, full YukkiMusic command parity and real Heroku/VPS runtime verification are not complete yet. PyTgCalls playback also requires a valid assistant session and a group voice chat that the assistant is allowed to join.
+This repository is still under active development. Telegram video streaming behavior, seek/speed controls, complete language packs, full YukkiMusic command parity and real Heroku/VPS runtime verification are not complete yet. Broadcast and the initial group-language preference command are implemented, but language preferences do not yet translate every bot response. PyTgCalls playback also requires a valid assistant session and a group voice chat that the assistant is allowed to join.
 
 Run `pytest` before deployment. Do not assume a GitHub commit means the bot has been runtime-tested.
