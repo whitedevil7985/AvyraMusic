@@ -120,7 +120,7 @@ def start_help_callback(_, query):
     text = HELP_PAGES.get(page, HELP_TEXT) if page else HELP_TEXT
     query.message.edit_text(
         text,
-        parse_mode="html",
+        parse_mode=ParseMode.HTML,
         reply_markup=_help_keyboard(page),
     )
 
@@ -133,7 +133,7 @@ def start_home_callback(client, query):
     username = client.get_me().username
     query.message.edit_text(
         START_TEXT.format(name=name, version=__version__),
-        parse_mode="html",
+        parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true")],
             [InlineKeyboardButton("❓ Help & Commands", callback_data="avyra_help")],
@@ -148,15 +148,15 @@ def start_home_callback(client, query):
 
 @bot.on_message(filters.command(["help", "commands"]))
 def help_cmd(_, message):
-    send_reply(message, HELP_TEXT, parse_mode="html", reply_markup=_help_keyboard())
+    send_reply(message, HELP_TEXT, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard())
 
 
 @bot.on_message(filters.command("id"))
 def id_cmd(_, message):
     user_line = f"User ID: <code>{message.from_user.id}</code>" if message.from_user else "User ID unavailable for anonymous admins."
-    send_reply(message, f"Chat ID: <code>{message.chat.id}</code>\n{user_line}", parse_mode="html")
+    send_reply(message, f"Chat ID: <code>{message.chat.id}</code>\n{user_line}", parse_mode=ParseMode.HTML)
 
 
 @bot.on_message(filters.command("ping"))
 def ping_cmd(_, message):
-    send_reply(message, f"<b>⚡ AvyraMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode="html")
+    send_reply(message, f"<b>⚡ AvyraMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode=ParseMode.HTML)
