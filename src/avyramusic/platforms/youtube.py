@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 import requests
 from yt_dlp import YoutubeDL
 
-from ..config import YOUTUBE_COOKIES, MUSIC_API_URL
+from ..config import YOUTUBE_COOKIES, MUSIC_API_URL, ANANYA_API_URL, ANANYA_API_KEY
 from ..core.queue import Track
 
 log = logging.getLogger("avyramusic.downloader")
@@ -57,6 +57,67 @@ def _provider_track(query: str, requester_id: int, requester_name: str) -> Track
         log.exception("Configured music API failed; trying yt-dlp")
         return None
 
+
+
+
+def _download_ananya_track(video_id, query, title, duration, requester_id, requester_name, video=False):
+    """Download MP3/MP4 via Ananya; return None so yt-dlp can take over on failure."""
+    if not ANANYA_API_KEY or not video_id:
+        return None
+    media_type = "video" if video else "audio"
+    suffix = ".mp4" if video else ".mp3"
+    directory = tempfile.mkdtemp(prefix="avyramusic-ananya-")
+    target = os.path.join(directory, video_id + suffix)
+    try:
+        response = requests.get(
+            ANANYA_API_URL + "/download",
+            params={"url": video_id, "type": media_type, "api_key": ANANYA_API_KEY},
+            stream=True,
+            timeout=(10, 600 if video else 300),
+        )
+        try:
+            if response.status_code != 200:
+                log.warning("Ananya %s API returned HTTP %s; falling back to yt-dlp", media_type, response.status_code)
+                return None
+            content_type = (response.headers.get("Content-Type") or "").lower()
+            if "json" in content_type or "text/html" in content_type:
+                log.warning("Ananya %s API returned a non-media response; falling back to yt-dlp", media_type)
+                return None
+            written = 0
+            with open(target, "wb") as output:
+                for chunk in response.iter_content(chunk_size=262144):
+                    if chunk:
+                        output.write(chunk)
+                        written += len(chunk)
+            if not written:
+                log.warning("Ananya %s API returned an empty file; falling back to yt-dlp", media_type)
+                return None
+        finally:
+            response.close()
+        return Track(
+            title=title or query or "Unknown title",
+            url=target,
+            duration=duration,
+            requester_id=requester_id,
+            requester_name=requester_name,
+            webpage_url=query,
+            cleanup_path=target,
+            is_video=video,
+        )
+    except requests.RequestException as exc:
+        # Do not log exception text: it may contain the API key query parameter.
+        log.warning("Ananya %s API request failed (%s); falling back to yt-dlp", media_type, type(exc).__name__)
+        return None
+    except OSError:
+        log.exception("Could not save Ananya %s media; falling back to yt-dlp", media_type)
+        return None
+    finally:
+        if os.path.exists(target) and os.path.getsize(target) == 0:
+            try:
+                os.remove(target)
+                os.rmdir(directory)
+            except OSError:
+                pass
 
 
 def resolve_telegram_audio(client, message, requester_id: int, requester_name: str) -> Track:
@@ -115,10 +176,15 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
             stream_url = info.get("url") or (formats[0].get("url") if formats else None)
             if not stream_url:
                 raise ValueError("The source did not return an audio stream.")
+            title = info.get("title") or "Unknown title"
+            duration = int(info.get("duration") or 0)
+            api_track = _download_ananya_track(str(info.get("id") or ""), query, title, duration, requester_id, requester_name)
+            if api_track:
+                return api_track
             return Track(
-                title=info.get("title") or "Unknown title",
+                title=title,
                 url=stream_url,
-                duration=int(info.get("duration") or 0),
+                duration=duration,
                 requester_id=requester_id,
                 requester_name=requester_name,
                 webpage_url=info.get("webpage_url") or query,
@@ -144,10 +210,15 @@ def resolve_video_track(query: str, requester_id: int, requester_name: str) -> T
             stream_url = formats[0].get("url") if formats else None
         if not stream_url:
             raise ValueError("The source did not return a video stream.")
+        title = info.get("title") or "Unknown video"
+        duration = int(info.get("duration") or 0)
+        api_track = _download_ananya_track(str(info.get("id") or ""), query, title, duration, requester_id, requester_name, video=True)
+        if api_track:
+            return api_track
         return Track(
-            title=info.get("title") or "Unknown video",
+            title=title,
             url=stream_url,
-            duration=int(info.get("duration") or 0),
+            duration=duration,
             requester_id=requester_id,
             requester_name=requester_name,
             webpage_url=info.get("webpage_url") or query,
