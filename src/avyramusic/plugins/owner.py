@@ -39,3 +39,31 @@ def broadcast_cmd(_, message):
             log.info("Broadcast to %s failed: %s", user_id, exc)
     edit_status(message, status, f"📢 Broadcast finished.\n✅ Sent: {sent}\n❌ Failed: {failed}")
 
+@bot.on_message(filters.command("ac"))
+def active_chats_cmd(_, message):
+    if not message.from_user or (
+        message.from_user.id != OWNER_ID and not has_access("sudo", message.from_user.id)
+    ):
+        return send_reply(message, "This command is owner/sudo-only.")
+
+    active_ids = sorted({
+        chat_id
+        for player in players.players
+        for chat_id in player.active_chats
+    })
+    if not active_ids:
+        return send_reply(message, "<b>🎧 Active Voice Chats</b>\\n\\nNo active voice chats right now.", parse_mode="html")
+
+    lines = ["<b>🎧 AvyraMusic — Active Chats</b>", f"Total: <b>{len(active_ids)}</b>\\n"]
+    for index, chat_id in enumerate(active_ids[:30], 1):
+        try:
+            chat = bot.get_chat(chat_id)
+            title = html.escape(chat.title or str(chat_id))
+            lines.append(f"{index}. <b>{title}</b> — <code>{chat_id}</code>")
+        except Exception:
+            lines.append(f"{index}. <code>{chat_id}</code>")
+
+    if len(active_ids) > 30:
+        lines.append(f"\\n…and {len(active_ids) - 30} more active chat(s).")
+    send_reply(message, "\\n".join(lines), parse_mode="html")
+
