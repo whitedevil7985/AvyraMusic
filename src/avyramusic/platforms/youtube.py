@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 import requests
 from yt_dlp import YoutubeDL
 
-from ..config import YOUTUBE_COOKIES, MUSIC_API_URL, ANANYA_API_URL, ANANYA_API_KEY
+from ..config import YOUTUBE_COOKIES, MUSIC_API_URL, ANANYA_API_URL, ANANYA_API_KEY, FALLEN_API_URL, FALLEN_API_KEY
 from ..core.queue import Track
 
 log = logging.getLogger("avyramusic.downloader")
@@ -182,18 +182,115 @@ def _youtube_video_id(query: str) -> str | None:
         return None
 
 
-# Public Invidious instances documented by the Invidious project.
-# Search is only used to obtain a YouTube video ID; media is fetched by Ananya.
+# YouTube InnerTube search flow adapted from the approach used by YukkiMusic.
+# This obtains metadata/video IDs; the configured media APIs handle downloading.
+_INNERTUBE_KEY = "AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpBXqWBgw"
+_INNERTUBE_VERSION = "2.20250101.01.00"
 YOUTUBE_SEARCH_INSTANCES = (
     "https://invidious.tiekoetter.com",
     "https://invidious.nerdvpn.de",
-    "https://yt.chocolatemoo53.com",
     "https://inv.nadeko.net",
 )
 
 
+def _node_text(node) -> str:
+    if isinstance(node, str):
+        return node
+    if isinstance(node, dict):
+        if isinstance(node.get("simpleText"), str):
+            return node["simpleText"]
+        if isinstance(node.get("text"), str):
+            return node["text"]
+        runs = node.get("runs")
+        if isinstance(runs, list):
+            return "".join(str(part.get("text") or "") for part in runs if isinstance(part, dict))
+    return ""
+
+
+def _duration_seconds(value: str) -> int:
+    try:
+        parts = [int(part) for part in value.strip().split(":")]
+        total = 0
+        for part in parts:
+            total = total * 60 + part
+        return total
+    except (TypeError, ValueError):
+        return 0
+
+
+def _search_innertube_video(query: str) -> dict | None:
+    payload = {
+        "context": {"client": {
+            "clientName": "WEB",
+            "clientVersion": _INNERTUBE_VERSION,
+            "hl": "en-IN",
+            "gl": "IN",
+        }},
+        "query": query,
+        "params": "CAASAhAB",
+    }
+    try:
+        response = requests.post(
+            "https://m.youtube.com/youtubei/v1/search",
+            params={"key": _INNERTUBE_KEY},
+            json=payload,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/122.0.0.0 Mobile Safari/537.36",
+            },
+            timeout=(5, 12),
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("YouTube InnerTube search failed (%s)", type(exc).__name__)
+        return None
+
+    def walk(node):
+        if isinstance(node, dict):
+            renderer = node.get("videoRenderer")
+            if isinstance(renderer, dict):
+                video_id = renderer.get("videoId")
+                title = _node_text(renderer.get("title"))
+                duration = _node_text(renderer.get("lengthText"))
+                badges = renderer.get("badges") or []
+                live = any(
+                    isinstance(badge, dict)
+                    and (badge.get("metadataBadgeRenderer") or {}).get("style") == "BADGE_STYLE_TYPE_LIVE_NOW"
+                    for badge in badges
+                )
+                if (
+                    isinstance(video_id, str)
+                    and re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id)
+                    and title and duration and not live
+                ):
+                    return {
+                        "id": video_id,
+                        "title": title,
+                        "duration": _duration_seconds(duration),
+                        "webpage_url": "https://www.youtube.com/watch?v=" + video_id,
+                    }
+            for value in node.values():
+                found = walk(value)
+                if found:
+                    return found
+        elif isinstance(node, list):
+            for value in node:
+                found = walk(value)
+                if found:
+                    return found
+        return None
+
+    return walk(data)
+
+
 def _search_youtube_video(query: str) -> dict | None:
-    """Find a YouTube video ID without relying on yt-dlp's YouTube search."""
+    """Search using InnerTube first, then independent Invidious instances."""
+    result = _search_innertube_video(query)
+    if result:
+        log.info("YouTube search resolved via InnerTube: %s", result["id"])
+        return result
+
     for instance in YOUTUBE_SEARCH_INSTANCES:
         try:
             response = requests.get(
@@ -212,6 +309,7 @@ def _search_youtube_video(query: str) -> dict | None:
                 video_id = item.get("videoId")
                 title = item.get("title")
                 if isinstance(video_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) and title:
+                    log.info("YouTube search resolved via alternate instance: %s", video_id)
                     return {
                         "id": video_id,
                         "title": str(title),
@@ -220,31 +318,95 @@ def _search_youtube_video(query: str) -> dict | None:
                     }
         except (requests.RequestException, ValueError, TypeError) as exc:
             log.warning("YouTube search instance %s failed: %s", instance, type(exc).__name__)
-    log.warning("All alternate YouTube search instances failed for query: %s", query[:120])
+    log.error("All YouTube search providers failed for query: %s", query[:120])
     return None
 
 
-def _resolve_search_with_ananya(query: str, requester_id: int, requester_name: str, video: bool = False) -> Track | None:
-    if not ANANYA_API_KEY:
-        log.error("ANANYA_API_KEY is missing; search-to-Ananya playback is disabled")
+def _download_fallenapi_track(video_id, query, title, duration, requester_id, requester_name):
+    """Download YouTube audio through YukkiMusic-compatible FallenAPI /api/track."""
+    if not FALLEN_API_KEY or not video_id:
+        return None
+    webpage_url = "https://www.youtube.com/watch?v=" + video_id
+    directory = tempfile.mkdtemp(prefix="avyramusic-fallenapi-")
+    target = os.path.join(directory, video_id + ".mp3")
+    keep_file = False
+    try:
+        api_response = requests.get(
+            FALLEN_API_URL + "/api/track",
+            params={"api_key": FALLEN_API_KEY, "url": webpage_url},
+            headers={"X-API-Key": FALLEN_API_KEY},
+            timeout=(8, 30),
+        )
+        api_response.raise_for_status()
+        payload = api_response.json()
+        cdn_url = payload.get("cdnurl") if isinstance(payload, dict) else None
+        if not isinstance(cdn_url, str) or urlparse(cdn_url).scheme not in ("http", "https"):
+            log.warning("FallenAPI returned no valid cdnurl for video %s", video_id)
+            return None
+
+        with requests.get(cdn_url, stream=True, timeout=(10, 300)) as media_response:
+            media_response.raise_for_status()
+            content_type = (media_response.headers.get("Content-Type") or "").lower()
+            if "json" in content_type or "text/html" in content_type:
+                log.warning("FallenAPI CDN returned non-media content for video %s", video_id)
+                return None
+            written = 0
+            with open(target, "wb") as output:
+                for chunk in media_response.iter_content(chunk_size=262144):
+                    if chunk:
+                        output.write(chunk)
+                        written += len(chunk)
+        if not written:
+            log.warning("FallenAPI returned an empty audio file for video %s", video_id)
+            return None
+        keep_file = True
+        log.info("Downloaded YouTube audio through FallenAPI: video_id=%s", video_id)
+        return Track(
+            title=title or query or "Unknown title",
+            url=target,
+            duration=duration,
+            requester_id=requester_id,
+            requester_name=requester_name,
+            webpage_url=webpage_url,
+            cleanup_path=target,
+        )
+    except (requests.RequestException, ValueError, OSError, TypeError) as exc:
+        # Avoid logging exception text because API URLs can contain credentials.
+        log.warning("FallenAPI download failed for %s (%s)", video_id, type(exc).__name__)
+        return None
+    finally:
+        if not keep_file:
+            try:
+                if os.path.exists(target):
+                    os.remove(target)
+                os.rmdir(directory)
+            except OSError:
+                pass
+
+
+def _resolve_search_with_apis(query: str, requester_id: int, requester_name: str, video: bool = False) -> Track | None:
+    if not (ANANYA_API_KEY or FALLEN_API_KEY):
+        log.error("No media API key configured; search API can find tracks but cannot download them")
         return None
     result = _search_youtube_video(query)
     if not result:
-        log.error("Alternate YouTube search returned no result for query: %s", query[:120])
         return None
+
+    if not video:
+        track = _download_fallenapi_track(
+            result["id"], query, result["title"], result["duration"], requester_id, requester_name
+        )
+        if track:
+            return track
+
     track = _download_ananya_track(
-        result["id"],
-        result["webpage_url"],
-        result["title"],
-        result["duration"],
-        requester_id,
-        requester_name,
-        video=video,
+        result["id"], result["webpage_url"], result["title"], result["duration"],
+        requester_id, requester_name, video=video,
     )
     if track:
-        log.info("Resolved search query through alternate search + Ananya: video_id=%s", result["id"])
+        log.info("Resolved search query through YouTube search + Ananya: video_id=%s", result["id"])
     else:
-        log.error("Ananya API could not download search result video_id=%s; check API URL/key and API service logs", result["id"])
+        log.error("Media APIs could not download search result video_id=%s", result["id"])
     return track
 
 
@@ -258,7 +420,7 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
     # This avoids YouTube's "Sign in to confirm you're not a bot" gate.
     video_id = _youtube_video_id(query)
     if not video_id:
-        searched_track = _resolve_search_with_ananya(query, requester_id, requester_name)
+        searched_track = _resolve_search_with_apis(query, requester_id, requester_name)
         if searched_track:
             return searched_track
     if video_id and ANANYA_API_KEY:
@@ -302,7 +464,7 @@ def resolve_video_track(query: str, requester_id: int, requester_name: str) -> T
     """Resolve a video-capable URL (up to 720p) for PyTgCalls."""
     video_id = _youtube_video_id(query)
     if not video_id:
-        searched_track = _resolve_search_with_ananya(query, requester_id, requester_name, video=True)
+        searched_track = _resolve_search_with_apis(query, requester_id, requester_name, video=True)
         if searched_track:
             return searched_track
     if video_id and ANANYA_API_KEY:
