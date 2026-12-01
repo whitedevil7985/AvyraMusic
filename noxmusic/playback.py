@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from threading import RLock
+from typing import Callable
+
+from pyrogram import Client
+from pytgcalls import PyTgCalls, filters as call_filters
+
+from .queue import Track
+
+log = logging.getLogger("noxmusic.playback")
+
+
+@dataclass
+class AssistantPlayer:
+    client: Client
+    calls: PyTgCalls
+    active_chats: set[int]
+
+
+class PlaybackManager:
+    """Owns isolated PyTgCalls instances and assigns each chat to one assistant."""
+
+    def __init__(self, api_id: int, api_hash: str, sessions: list[str]) -> None:
+        self.players: list[AssistantPlayer] = []
+        self._chat_player: dict[int, AssistantPlayer] = {}
+        self._lock = RLock()
+        self._on_end: Callable[[int], None] | None = None
+
+        for index, session in enumerate(sessions, start=1):
+            client = Client(
+                f"noxmusic_assistant_{index}",
+                api_id=api_id,
+                api_hash=api_hash,
+                session_string=session,
+            )
+            calls = PyTgCalls(client)
+            player = AssistantPlayer(client, calls, set())
+            self.players.append(player)
+
+            @calls.on_update(call_filters.stream_end())
+            async def stream_ended(_, update, player_ref=player):
+                chat_id = getattr(update, "chat_id", None)
+                if chat_id is not None:
+                    log.info("Stream ended: chat=%s assistant=%s", chat_id, player_ref.client.name)
+                    callback = self._on_end
+                    if callback:
+                        callback(chat_id)
+
+    @property
+    def available(self) -> bool:
+        return bool(self.players)
+
+    def set_end_callback(self, callback: Callable[[int], None]) -> None:
+        self._on_end = callback
+
+    def start(self) -> None:
+        started: list[AssistantPlayer] = []
+        try:
+            for player in self.players:
+                player.client.start()
+                player.calls.start()
+                started.append(player)
+                log.info("Started assistant %s", player.client.name)
+        except Exception:
+            log.exception("Assistant startup failed; rolling back started assistants")
+            for player in reversed(started):
+                try:
+                    player.calls.stop()
+                except Exception:
+                    pass
+                try:
+                    player.client.stop()
+                except Exception:
+                    pass
+            raise
+
+    def stop(self) -> None:
+        for player in reversed(self.players):
+            try:
+                player.calls.stop()
+            except Exception:
+                log.exception("Failed to stop PyTgCalls for %s", player.client.name)
+            try:
+                player.client.stop()
+            except Exception:
+                log.exception("Failed to stop assistant %s", player.client.name)
+
+    def _candidates(self, chat_id: int) -> list[AssistantPlayer]:
+        assigned = self._chat_player.get(chat_id)
+        ordered = sorted(self.players, key=lambda item: len(item.active_chats))
+        if assigned:
+            return [assigned] + [item for item in ordered if item is not assigned]
+        return ordered
+
+    def play(self, chat_id: int, track: Track) -> None:
+        if not self.players:
+            raise RuntimeError("No assistant session configured. Add STRING_SESSIONS.")
+        last_error: Exception | None = None
+        with self._lock:
+            for player in self._candidates(chat_id):
+                try:
+                    player.calls.play(chat_id, track.url)
+                    previous = self._chat_player.get(chat_id)
+                    if previous and previous is not player:
+                        previous.active_chats.discard(chat_id)
+                    self._chat_player[chat_id] = player
+                    player.active_chats.add(chat_id)
+                    return
+                except Exception as exc:
+                    last_error = exc
+                    log.warning("Assistant %s could not play chat %s: %s", player.client.name, chat_id, exc)
+            raise RuntimeError(f"All configured assistants failed: {last_error}")
+
+    def call_action(self, chat_id: int, action: str, *args) -> None:
+        player = self._chat_player.get(chat_id)
+        if player is None:
+            raise RuntimeError("No NoxMusic assistant is currently assigned to this chat.")
+        method = getattr(player.calls, action, None)
+        if not callable(method):
+            raise RuntimeError(f"PyTgCalls does not support {action}.")
+        method(chat_id, *args)
+
+    def leave(self, chat_id: int) -> None:
+        with self._lock:
+            player = self._chat_player.get(chat_id)
+            if player is None:
+                raise RuntimeError("No active NoxMusic voice chat for this group.")
+            try:
+                player.calls.leave_call(chat_id)
+            finally:
+                player.active_chats.discard(chat_id)
+                self._chat_player.pop(chat_id, None)
