@@ -14,12 +14,22 @@ import os
 from .playback import PlaybackManager
 from .queue import queues, Track
 from .storage import add_access, remove_access, has_access, get_setting, set_setting, stats as storage_stats, register_user, get_users
+from .i18n import translate
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 log = logging.getLogger("noxmusic")
 
 bot = Client("noxmusic_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN)
 players = PlaybackManager(API_ID, API_HASH, STRING_SESSIONS)
+
+
+def send_reply(message, text, *args, **kwargs):
+    """Send a response in the language configured for this group."""
+    return send_reply(message, translate(message.chat.id, text), *args, **kwargs)
+
+
+def edit_status(message, status, text, *args, **kwargs):
+    return edit_status(message, status, translate(message.chat.id, text), *args, **kwargs)
 
 
 def mention(user) -> str:
@@ -91,7 +101,7 @@ players.set_end_callback(handle_stream_end)
 def start_cmd(_, message):
     if message.from_user:
         register_user(message.from_user.id)
-    message.reply_text(
+    send_reply(message, 
         "<b>🎧 NoxMusic</b>\n\nYour group voice-chat music companion.\n\n"
         "Add me and an assistant account to your group, start a voice chat, then use <code>/play song name</code>.\n\n"
         f"<i>Version {__version__}</i>",
@@ -101,7 +111,7 @@ def start_cmd(_, message):
 
 @bot.on_message(filters.command(["help", "commands"]))
 def help_cmd(_, message):
-    message.reply_text(
+    send_reply(message, 
         "<b>🎧 NoxMusic Commands</b>\n\n"
         "<b>Music</b>\n"
         "/play &lt;query&gt; — play or queue audio\n"
@@ -122,34 +132,34 @@ def help_cmd(_, message):
 @bot.on_message(filters.command("id"))
 def id_cmd(_, message):
     user_line = f"User ID: <code>{message.from_user.id}</code>" if message.from_user else "User ID unavailable for anonymous admins."
-    message.reply_text(f"Chat ID: <code>{message.chat.id}</code>\n{user_line}", parse_mode="html")
+    send_reply(message, f"Chat ID: <code>{message.chat.id}</code>\n{user_line}", parse_mode="html")
 
 
 @bot.on_message(filters.command("ping"))
 def ping_cmd(_, message):
-    message.reply_text(f"<b>⚡ NoxMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode="html")
+    send_reply(message, f"<b>⚡ NoxMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode="html")
 
 
 @bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay"]) & filters.group)
 def play_cmd(_, message):
     if not message.from_user:
-        return message.reply_text("Anonymous admins cannot request tracks. Send the command from your personal account.")
+        return send_reply(message, "Anonymous admins cannot request tracks. Send the command from your personal account.")
     if len(message.command) < 2 and not message.reply_to_message:
-        return message.reply_text("Usage: <code>/play song name or URL</code>", parse_mode="html")
+        return send_reply(message, "Usage: <code>/play song name or URL</code>", parse_mode="html")
     if get_setting("maintenance", False) and message.from_user.id != OWNER_ID:
-        return message.reply_text("🛠 NoxMusic is under maintenance. Please try again later.")
+        return send_reply(message, "🛠 NoxMusic is under maintenance. Please try again later.")
     command_name = message.command[0].lower().split("@", 1)[0]
     if command_name in ("fplay", "fvplay") and not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins and authorized users can force-play.")
+        return send_reply(message, "Only group admins and authorized users can force-play.")
     if get_setting(f"playmode:{message.chat.id}", "everyone") == "admin" and not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins and authorized users can play music.")
+        return send_reply(message, "Only group admins and authorized users can play music.")
     if not players.available:
-        return message.reply_text("Assistant session missing. Configure <code>STRING_SESSIONS</code> first.", parse_mode="html")
+        return send_reply(message, "Assistant session missing. Configure <code>STRING_SESSIONS</code> first.", parse_mode="html")
     query = " ".join(message.command[1:]).strip()
     replied = message.reply_to_message
     if not query and not replied:
-        return message.reply_text("Reply to an audio file or use <code>/play song name</code>.", parse_mode="html")
-    status = message.reply_text("<b>🔎 Finding your track…</b>", parse_mode="html")
+        return send_reply(message, "Reply to an audio file or use <code>/play song name</code>.", parse_mode="html")
+    status = send_reply(message, "<b>🔎 Finding your track…</b>", parse_mode="html")
     track = None
     try:
         requester_name = message.from_user.first_name or "Listener"
@@ -173,27 +183,27 @@ def play_cmd(_, message):
                         for queued in pending:
                             cleanup_track(queued)
                     queues.set_current(chat_id, track)
-                    status.edit_text(
+                    edit_status(message, status, 
                         f"<b>▶️ Now Playing</b>\n{html.escape(track.title)}\n\nRequested by {mention(message.from_user)}",
                         parse_mode="html",
                     )
                 except Exception as exc:
                     cleanup_track(track)
-                    status.edit_text(f"Couldn't start voice chat: <code>{html.escape(str(exc)[:300])}</code>", parse_mode="html")
+                    edit_status(message, status, f"Couldn't start voice chat: <code>{html.escape(str(exc)[:300])}</code>", parse_mode="html")
             else:
                 position = queues.add(chat_id, track)
-                status.edit_text(f"<b>➕ Added to queue</b>\n{html.escape(track.title)}\nPosition: <b>{position}</b>", parse_mode="html")
+                edit_status(message, status, f"<b>➕ Added to queue</b>\n{html.escape(track.title)}\nPosition: <b>{position}</b>", parse_mode="html")
     except Exception as exc:
         cleanup_track(track)
         log.exception("Track resolution failed")
-        status.edit_text(f"Couldn't find that track: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+        edit_status(message, status, f"Couldn't find that track: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("queue") & filters.group)
 def queue_cmd(_, message):
     current, pending = queues.snapshot(message.chat.id)
     if not current and not pending:
-        return message.reply_text("The queue is empty.")
+        return send_reply(message, "The queue is empty.")
     lines = ["<b>🎶 NoxMusic Queue</b>"]
     if current:
         lines.append(f"\n<b>▶️ Now:</b> {html.escape(current.title)}")
@@ -201,13 +211,13 @@ def queue_cmd(_, message):
         lines.append(f"\n<code>{index}.</code> {html.escape(track.title)}")
     if len(pending) > 10:
         lines.append(f"\n…and {len(pending) - 10} more")
-    message.reply_text("".join(lines), parse_mode="html")
+    send_reply(message, "".join(lines), parse_mode="html")
 
 
 @bot.on_message(filters.command("skip") & filters.group)
 def skip_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can skip tracks.")
+        return send_reply(message, "Only group admins can skip tracks.")
     chat_id = message.chat.id
     with queues.lock(chat_id):
         next_track = queues.peek_next(chat_id)
@@ -217,42 +227,42 @@ def skip_cmd(_, message):
                 start_track(chat_id, next_track)
                 queues.promote_next(chat_id)
                 cleanup_track(current)
-                message.reply_text(f"⏭️ Skipped. Now playing: <b>{html.escape(next_track.title)}</b>", parse_mode="html")
+                send_reply(message, f"⏭️ Skipped. Now playing: <b>{html.escape(next_track.title)}</b>", parse_mode="html")
             else:
                 players.leave(chat_id)
                 queues.clear(chat_id)
                 cleanup_track(current)
-                message.reply_text("⏹️ Queue finished. Left the voice chat.")
+                send_reply(message, "⏹️ Queue finished. Left the voice chat.")
         except Exception as exc:
-            message.reply_text(f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+            send_reply(message, f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("pause") & filters.group)
 def pause_cmd(_, message):
-    if not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can pause playback.")
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can pause playback.")
     try:
         players.call_action(message.chat.id, "pause")
-        message.reply_text("⏸️ Playback paused.")
+        send_reply(message, "⏸️ Playback paused.")
     except Exception as exc:
-        message.reply_text(f"Pause failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+        send_reply(message, f"Pause failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("resume") & filters.group)
 def resume_cmd(_, message):
-    if not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can resume playback.")
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can resume playback.")
     try:
         players.call_action(message.chat.id, "resume")
-        message.reply_text("▶️ Playback resumed.")
+        send_reply(message, "▶️ Playback resumed.")
     except Exception as exc:
-        message.reply_text(f"Resume failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+        send_reply(message, f"Resume failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command(["stop", "end"]) & filters.group)
 def stop_cmd(_, message):
-    if not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can stop playback.")
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can stop playback.")
     chat_id = message.chat.id
     try:
         current, pending = queues.snapshot(chat_id)
@@ -261,9 +271,9 @@ def stop_cmd(_, message):
         cleanup_track(current)
         for item in pending:
             cleanup_track(item)
-        message.reply_text("⏹️ Playback stopped and queue cleared.")
+        send_reply(message, "⏹️ Playback stopped and queue cleared.")
     except Exception as exc:
-        message.reply_text(f"Stop failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+        send_reply(message, f"Stop failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
 
 
@@ -271,85 +281,85 @@ def stop_cmd(_, message):
 @bot.on_message(filters.command("remove") & filters.group)
 def remove_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can edit the queue.")
+        return send_reply(message, "Only group admins can edit the queue.")
     try:
         position = int(message.command[1]) if len(message.command) > 1 else 0
         track = queues.remove_at(message.chat.id, position)
         cleanup_track(track)
-        message.reply_text(f"🗑 Removed: <b>{html.escape(track.title)}</b>", parse_mode="html")
+        send_reply(message, f"🗑 Removed: <b>{html.escape(track.title)}</b>", parse_mode="html")
     except (ValueError, IndexError) as exc:
-        message.reply_text(f"Remove failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+        send_reply(message, f"Remove failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("move") & filters.group)
 def move_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can edit the queue.")
+        return send_reply(message, "Only group admins can edit the queue.")
     try:
         source, target = int(message.command[1]), int(message.command[2])
         queues.move(message.chat.id, source, target)
-        message.reply_text(f"↕️ Moved queue item {source} to {target}.")
+        send_reply(message, f"↕️ Moved queue item {source} to {target}.")
     except (ValueError, IndexError) as exc:
-        message.reply_text(f"Move failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+        send_reply(message, f"Move failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("clear") & filters.group)
 def clear_queue_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can clear the queue.")
+        return send_reply(message, "Only group admins can clear the queue.")
     _, pending = queues.snapshot(message.chat.id)
     count = queues.clear_pending(message.chat.id)
     for track in pending:
         cleanup_track(track)
-    message.reply_text(f"🧹 Cleared {count} pending track(s). Current playback continues.")
+    send_reply(message, f"🧹 Cleared {count} pending track(s). Current playback continues.")
 
 
 @bot.on_message(filters.command("loop") & filters.group)
 def loop_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can change loop mode.")
+        return send_reply(message, "Only group admins can change loop mode.")
     value = message.command[1].lower() if len(message.command) > 1 else "on"
     if value not in ("on", "off"):
-        return message.reply_text("Usage: /loop on|off")
+        return send_reply(message, "Usage: /loop on|off")
     enabled = value == "on"
     set_setting(f"loop:{message.chat.id}", enabled)
-    message.reply_text(f"🔁 Loop mode: <b>{'ON' if enabled else 'OFF'}</b>", parse_mode="html")
+    send_reply(message, f"🔁 Loop mode: <b>{'ON' if enabled else 'OFF'}</b>", parse_mode="html")
 
 
 @bot.on_message(filters.command("volume") & filters.group)
 def volume_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can change volume.")
+        return send_reply(message, "Only group admins can change volume.")
     try:
         volume = int(message.command[1])
         if not 1 <= volume <= 200:
             raise ValueError("Volume must be between 1 and 200")
         players.call_action(message.chat.id, "change_volume_call", volume)
-        message.reply_text(f"🔊 Volume set to <b>{volume}%</b>.", parse_mode="html")
+        send_reply(message, f"🔊 Volume set to <b>{volume}%</b>.", parse_mode="html")
     except (ValueError, IndexError, RuntimeError) as exc:
-        message.reply_text(f"Volume failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+        send_reply(message, f"Volume failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("mute") & filters.group)
 def mute_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can mute playback.")
+        return send_reply(message, "Only group admins can mute playback.")
     try:
         players.call_action(message.chat.id, "change_volume_call", 0)
-        message.reply_text("🔇 Playback muted.")
+        send_reply(message, "🔇 Playback muted.")
     except Exception as exc:
-        message.reply_text(f"Mute failed: <code>{html.escape(str(exc)[:200])}</code>", parse_mode="html")
+        send_reply(message, f"Mute failed: <code>{html.escape(str(exc)[:200])}</code>", parse_mode="html")
 
 
 @bot.on_message(filters.command("unmute") & filters.group)
 def unmute_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can unmute playback.")
+        return send_reply(message, "Only group admins can unmute playback.")
     try:
         players.call_action(message.chat.id, "change_volume_call", 100)
-        message.reply_text("🔊 Playback unmuted.")
+        send_reply(message, "🔊 Playback unmuted.")
     except Exception as exc:
-        message.reply_text(f"Unmute failed: <code>{html.escape(str(exc)[:200])}</code>", parse_mode="html")
+        send_reply(message, f"Unmute failed: <code>{html.escape(str(exc)[:200])}</code>", parse_mode="html")
 
 
 def _target_user(message) -> int | None:
@@ -366,66 +376,66 @@ def _target_user(message) -> int | None:
 @bot.on_message(filters.command(["addsudo", "delsudo", "addauth", "delauth"]))
 def access_cmd(_, message):
     if not message.from_user or message.from_user.id != OWNER_ID:
-        return message.reply_text("This command is owner-only.")
+        return send_reply(message, "This command is owner-only.")
     target = _target_user(message)
     if target is None:
-        return message.reply_text("Reply to a user or provide a numeric user ID.")
+        return send_reply(message, "Reply to a user or provide a numeric user ID.")
     command = message.command[0].lower()
     kind = "sudo" if "sudo" in command else "auth"
     if command.startswith("add"):
         add_access(kind, target)
-        message.reply_text(f"✅ Added <code>{target}</code> to {kind} users.", parse_mode="html")
+        send_reply(message, f"✅ Added <code>{target}</code> to {kind} users.", parse_mode="html")
     else:
         remove_access(kind, target)
-        message.reply_text(f"✅ Removed <code>{target}</code> from {kind} users.", parse_mode="html")
+        send_reply(message, f"✅ Removed <code>{target}</code> from {kind} users.", parse_mode="html")
 
 
 @bot.on_message(filters.command("maintenance"))
 def maintenance_cmd(_, message):
     if not message.from_user or message.from_user.id != OWNER_ID:
-        return message.reply_text("This command is owner-only.")
+        return send_reply(message, "This command is owner-only.")
     value = message.command[1].lower() if len(message.command) > 1 else "status"
     if value in ("on", "enable"):
         set_setting("maintenance", True)
     elif value in ("off", "disable"):
         set_setting("maintenance", False)
     elif value != "status":
-        return message.reply_text("Usage: /maintenance on|off|status")
+        return send_reply(message, "Usage: /maintenance on|off|status")
     state = "ON" if get_setting("maintenance", False) else "OFF"
-    message.reply_text(f"🛠 Maintenance mode: <b>{state}</b>", parse_mode="html")
+    send_reply(message, f"🛠 Maintenance mode: <b>{state}</b>", parse_mode="html")
 
 
 @bot.on_message(filters.command("adminmode") & filters.group)
 def adminmode_cmd(_, message):
     if not message.from_user or message.from_user.id != OWNER_ID:
-        return message.reply_text("This command is owner-only.")
+        return send_reply(message, "This command is owner-only.")
     value = message.command[1].lower() if len(message.command) > 1 else "status"
     if value in ("on", "enable"):
         set_setting(f"adminmode:{message.chat.id}", True)
     elif value in ("off", "disable"):
         set_setting(f"adminmode:{message.chat.id}", False)
     elif value != "status":
-        return message.reply_text("Usage: /adminmode on|off|status")
+        return send_reply(message, "Usage: /adminmode on|off|status")
     state = "ON" if get_setting(f"adminmode:{message.chat.id}", True) else "OFF"
-    message.reply_text(f"🔐 Admin-only controls: <b>{state}</b>", parse_mode="html")
+    send_reply(message, f"🔐 Admin-only controls: <b>{state}</b>", parse_mode="html")
 
 
 @bot.on_message(filters.command("playmode") & filters.group)
 def playmode_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins or authorized users can change play mode.")
+        return send_reply(message, "Only group admins or authorized users can change play mode.")
     value = message.command[1].lower() if len(message.command) > 1 else "everyone"
     if value not in ("everyone", "admin"):
-        return message.reply_text("Usage: /playmode everyone|admin")
+        return send_reply(message, "Usage: /playmode everyone|admin")
     set_setting(f"playmode:{message.chat.id}", value)
-    message.reply_text(f"🎚 Play mode set to <b>{value}</b>.", parse_mode="html")
+    send_reply(message, f"🎚 Play mode set to <b>{value}</b>.", parse_mode="html")
 
 
 @bot.on_message(filters.command("stats"))
 def stats_cmd(_, message):
     data = storage_stats()
     active = sum(len(player.active_chats) for player in players.players)
-    message.reply_text(
+    send_reply(message, 
         "<b>📊 NoxMusic Stats</b>\n"
         f"Assistants: <code>{len(players.players)}</code>\n"
         f"Active voice chats: <code>{active}</code>\n"
@@ -450,35 +460,31 @@ def main() -> None:
     players.stop()
 
 
-if __name__ == "__main__":
-    main()
-
-
 @bot.on_message(filters.command("lang") & filters.group)
 def lang_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return message.reply_text("Only group admins can change the language.")
+        return send_reply(message, "Only group admins can change the language.")
     value = message.command[1].lower() if len(message.command) > 1 else "status"
     if value in ("en", "english"):
         set_setting(f"language:{message.chat.id}", "en")
     elif value in ("hi", "hindi"):
         set_setting(f"language:{message.chat.id}", "hi")
     elif value != "status":
-        return message.reply_text("Usage: /lang en|hi")
+        return send_reply(message, "Usage: /lang en|hi")
     current = get_setting(f"language:{message.chat.id}", "en")
-    message.reply_text(f"🌐 Group language: <b>{'Hindi' if current == 'hi' else 'English'}</b>", parse_mode="html")
+    send_reply(message, f"🌐 Group language: <b>{'Hindi' if current == 'hi' else 'English'}</b>", parse_mode="html")
 
 
 @bot.on_message(filters.command("broadcast") & filters.private)
 def broadcast_cmd(_, message):
     if not message.from_user or message.from_user.id != OWNER_ID:
-        return message.reply_text("This command is owner-only.")
+        return send_reply(message, "This command is owner-only.")
     body = " ".join(message.command[1:]).strip()
     source = message.reply_to_message if not body else None
     if not body and source is None:
-        return message.reply_text("Usage: /broadcast your message (or reply to any message/media).")
+        return send_reply(message, "Usage: /broadcast your message (or reply to any message/media).")
     users = get_users()
-    status = message.reply_text(f"📢 Broadcasting to {len(users)} registered users…")
+    status = send_reply(message, f"📢 Broadcasting to {len(users)} registered users…")
     sent = failed = 0
     for user_id in users:
         try:
@@ -490,4 +496,8 @@ def broadcast_cmd(_, message):
         except Exception as exc:
             failed += 1
             log.info("Broadcast to %s failed: %s", user_id, exc)
-    status.edit_text(f"📢 Broadcast finished.\n✅ Sent: {sent}\n❌ Failed: {failed}")
+    edit_status(message, status, f"📢 Broadcast finished.\n✅ Sent: {sent}\n❌ Failed: {failed}")
+
+
+if __name__ == "__main__":
+    main()
