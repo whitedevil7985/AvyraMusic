@@ -47,7 +47,8 @@ class PlaybackManager:
                 if chat_id is not None:
                     log.info("Stream ended: chat=%s assistant=%s", chat_id, player_ref.client.name)
                     callback = self._on_end
-                    if callback:
+                    # Ignore late end events from an assistant that no longer owns this chat.
+                    if callback and self._chat_player.get(chat_id) is player_ref:
                         callback(chat_id)
 
     @property
@@ -107,6 +108,15 @@ class PlaybackManager:
                     player.calls.play(chat_id, stream)
                     previous = self._chat_player.get(chat_id)
                     if previous and previous is not player:
+                        try:
+                            previous.calls.leave_call(chat_id)
+                        except Exception:
+                            log.warning(
+                                "Could not release chat %s from previous assistant %s",
+                                chat_id,
+                                previous.client.name,
+                                exc_info=True,
+                            )
                         previous.active_chats.discard(chat_id)
                     self._chat_player[chat_id] = player
                     player.active_chats.add(chat_id)
