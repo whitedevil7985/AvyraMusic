@@ -17,7 +17,7 @@ NoxMusic is an independent implementation inspired by the feature set and workfl
 - Replied Telegram audio/voice/audio-document playback with temporary-file cleanup.
 - Owner-only `/broadcast` to users who have previously started the bot; supports text and copying a replied message or media.
 - `/lang en|hi` switches the group response language between English and Hindi for the translated command responses.
-- Playback commands: `/pause`, `/resume`, `/stop`, `/end`, `/loop`, `/volume`, `/mute`, `/unmute`.
+- Playback commands: `/pause`, `/resume`, `/stop`, `/end`, `/loop`, `/seek`, `/seekback`, `/time`, `/speed`, `/volume`, `/mute`, `/unmute`.
 - Owner controls: `/addsudo`, `/delsudo`, `/addauth`, `/delauth`, `/maintenance`.
 - Group controls: `/adminmode`, `/playmode`.
 - MongoDB-backed sudo/auth lists, settings and registered private users, with process-local fallback if MongoDB is not configured or unavailable.
@@ -64,6 +64,6 @@ python -m noxmusic
 
 ## Important limitations
 
-This repository is still under active development. Telegram video streaming behavior and real Heroku/VPS runtime verification still require a live group voice-chat test. The installed PyTgCalls 3.0.1 integration has no verified seek or playback-speed method, so those controls are intentionally not advertised as working. PyTgCalls playback also requires a valid assistant session and a group voice chat that the assistant is allowed to join.
+This repository is still under active development. Telegram video streaming behavior and real Heroku/VPS runtime verification still require a live group voice-chat test. Seek and seek-back restart the current source at the requested timestamp using FFmpeg; speed control supports audio tracks from 0.5x to 2x. Video-track speed changes are not supported. PyTgCalls playback also requires a valid assistant session and a group voice chat that the assistant is allowed to join.
 
 Run `pytest` before deployment. Do not assume a GitHub commit means the bot has been runtime-tested.
