@@ -1,0 +1,63 @@
+from __future__ import annotations
+from collections import defaultdict, deque
+from dataclasses import dataclass
+from threading import RLock
+from typing import Deque
+
+@dataclass(frozen=True)
+class Track:
+    title: str
+    url: str
+    duration: int = 0
+    requester_id: int = 0
+    requester_name: str = "Unknown"
+    webpage_url: str = ""
+
+class ChatQueue:
+    """Thread-safe queues isolated by Telegram chat ID."""
+    def __init__(self) -> None:
+        self._pending: dict[int, Deque[Track]] = defaultdict(deque)
+        self._current: dict[int, Track] = {}
+        self._locks: dict[int, RLock] = defaultdict(RLock)
+
+    def lock(self, chat_id: int) -> RLock:
+        return self._locks[chat_id]
+
+    def add(self, chat_id: int, track: Track) -> int:
+        with self.lock(chat_id):
+            self._pending[chat_id].append(track)
+            return len(self._pending[chat_id])
+
+    def start_next(self, chat_id: int) -> Track | None:
+        with self.lock(chat_id):
+            if not self._pending[chat_id]:
+                self._current.pop(chat_id, None)
+                return None
+            self._current[chat_id] = self._pending[chat_id].popleft()
+            return self._current[chat_id]
+
+    def current(self, chat_id: int) -> Track | None:
+        with self.lock(chat_id):
+            return self._current.get(chat_id)
+
+    def snapshot(self, chat_id: int) -> tuple[Track | None, list[Track]]:
+        with self.lock(chat_id):
+            return self._current.get(chat_id), list(self._pending[chat_id])
+
+    def clear(self, chat_id: int) -> None:
+        with self.lock(chat_id):
+            self._pending[chat_id].clear()
+            self._current.pop(chat_id, None)
+
+    def skip_pending(self, chat_id: int, count: int = 1) -> Track | None:
+        with self.lock(chat_id):
+            for _ in range(max(0, count - 1)):
+                if self._pending[chat_id]:
+                    self._pending[chat_id].popleft()
+            if self._pending[chat_id]:
+                self._current[chat_id] = self._pending[chat_id].popleft()
+                return self._current[chat_id]
+            self._current.pop(chat_id, None)
+            return None
+
+queues = ChatQueue()
