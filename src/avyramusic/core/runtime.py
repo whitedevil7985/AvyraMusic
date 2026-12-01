@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import logging
+import threading
 
 from pyrogram import Client, filters
 from pyrogram.enums import ChatMemberStatus, ParseMode
@@ -9,7 +10,7 @@ from pytgcalls import idle
 
 from .. import __version__
 from ..config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, ASSISTANT_SESSIONS, LOG_LEVEL, LOGGER_ID
-from ..platforms.youtube import resolve_track, resolve_video_track, resolve_telegram_audio
+from ..platforms.youtube import resolve_track, resolve_video_track, resolve_telegram_audio, resolve_autoplay_track
 import os
 from .playback import PlaybackManager
 from .queue import queues, Track
@@ -107,8 +108,63 @@ def cleanup_track(track: Track | None) -> None:
         log.warning("Could not clean temporary media file: %s", track.cleanup_path)
 
 
+_autoplay_workers: set[int] = set()
+_autoplay_workers_lock = threading.Lock()
+
+
+def _autoplay_worker(chat_id: int, finished_track: Track) -> None:
+    history_key = f"autoplay_history:{chat_id}"
+    try:
+        history = get_setting(history_key, [])
+        if not isinstance(history, list):
+            history = []
+        next_track, recommendation_id = resolve_autoplay_track(finished_track, history)
+        with queues.lock(chat_id):
+            # A user may have disabled autoplay or manually started a track
+            # while the recommendation was being fetched.
+            if not get_setting(f"autoplay:{chat_id}", False):
+                cleanup_track(next_track)
+                return
+            current, pending = queues.snapshot(chat_id)
+            if current is not None or pending:
+                cleanup_track(next_track)
+                return
+            start_track(chat_id, next_track)
+            queues.set_current(chat_id, next_track)
+            history.append(recommendation_id)
+            set_setting(history_key, history[-50:])
+        notify_track_started(chat_id, next_track)
+        log.info("Autoplay started %s in chat %s", next_track.title, chat_id)
+    except Exception:
+        log.exception("Autoplay failed for chat %s", chat_id)
+        with queues.lock(chat_id):
+            current, pending = queues.snapshot(chat_id)
+            if current is None and not pending:
+                try:
+                    players.leave(chat_id)
+                except Exception:
+                    log.exception("Could not leave voice chat after autoplay failure: %s", chat_id)
+    finally:
+        with _autoplay_workers_lock:
+            _autoplay_workers.discard(chat_id)
+
+
+def _start_autoplay(chat_id: int, finished_track: Track) -> bool:
+    with _autoplay_workers_lock:
+        if chat_id in _autoplay_workers:
+            return False
+        _autoplay_workers.add(chat_id)
+    threading.Thread(
+        target=_autoplay_worker,
+        args=(chat_id, finished_track),
+        name=f"avyra-autoplay-{chat_id}",
+        daemon=True,
+    ).start()
+    return True
+
+
 def handle_stream_end(chat_id: int) -> None:
-    """Advance a chat queue after PyTgCalls reports that its stream ended."""
+    """Advance queued tracks, then use FallenAPI-style YouTube mix autoplay."""
     with queues.lock(chat_id):
         current = queues.current(chat_id)
         if current and get_setting(f"loop:{chat_id}", False):
@@ -121,11 +177,15 @@ def handle_stream_end(chat_id: int) -> None:
         while True:
             next_track = queues.promote_next(chat_id)
             if next_track is None:
+                queues.set_current(chat_id, None)
+                if current and get_setting(f"autoplay:{chat_id}", False):
+                    if _start_autoplay(chat_id, current):
+                        log.info("Queue empty; starting recommendation autoplay for chat %s", chat_id)
+                        return
                 try:
                     players.leave(chat_id)
                 except Exception:
                     log.exception("Could not leave ended voice chat %s", chat_id)
-                queues.set_current(chat_id, None)
                 return
             try:
                 start_track(chat_id, next_track)
