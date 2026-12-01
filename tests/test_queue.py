@@ -61,12 +61,10 @@ def test_video_track_flag_is_preserved():
 from noxmusic.i18n import translate
 
 
-def test_hindi_translation_uses_group_language(monkeypatch):
-    monkeypatch.setattr("noxmusic.i18n.get_setting", lambda key, default=None: "hi")
-    assert translate(-1001, "The queue is empty.") == "Queue khaali hai."
-    assert "Aapka track" in translate(-1001, "🔎 Finding your track…")
+def test_hindi_translation_uses_group_language():
+    assert translate(-1001, "The queue is empty.", "hi") == "Queue khaali hai."
+    assert "Aapka track" in translate(-1001, "🔎 Finding your track…", "hi")
 
 
-def test_english_translation_is_unchanged(monkeypatch):
-    monkeypatch.setattr("noxmusic.i18n.get_setting", lambda key, default=None: "en")
-    assert translate(-1001, "The queue is empty.") == "The queue is empty."
+def test_english_translation_is_unchanged():
+    assert translate(-1001, "The queue is empty.", "en") == "The queue is empty."
