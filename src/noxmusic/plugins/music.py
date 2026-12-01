@@ -1,0 +1,133 @@
+"""Track search, playback requests and queue editing commands."""
+from ._common import *
+
+@bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay"]) & filters.group)
+def play_cmd(_, message):
+    if not message.from_user:
+        return send_reply(message, "Anonymous admins cannot request tracks. Send the command from your personal account.")
+    if len(message.command) < 2 and not message.reply_to_message:
+        return send_reply(message, "Usage: <code>/play song name or URL</code>", parse_mode="html")
+    if get_setting("maintenance", False) and message.from_user.id != OWNER_ID:
+        return send_reply(message, "🛠 NoxMusic is under maintenance. Please try again later.")
+    command_name = message.command[0].lower().split("@", 1)[0]
+    if command_name in ("fplay", "fvplay") and not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins and authorized users can force-play.")
+    if get_setting(f"playmode:{message.chat.id}", "everyone") == "admin" and not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins and authorized users can play music.")
+    if not players.available:
+        return send_reply(message, "Assistant session missing. Configure <code>STRING_SESSIONS</code> first.", parse_mode="html")
+    query = " ".join(message.command[1:]).strip()
+    replied = message.reply_to_message
+    if not query and not replied:
+        return send_reply(message, "Reply to an audio file or use <code>/play song name</code>.", parse_mode="html")
+    status = send_reply(message, "<b>🔎 Finding your track…</b>", parse_mode="html")
+    track = None
+    try:
+        requester_name = message.from_user.first_name or "Listener"
+        command = command_name
+        if not query and replied:
+            track = resolve_telegram_audio(bot, replied, message.from_user.id, requester_name)
+        elif command in ("vplay", "fvplay"):
+            track = resolve_video_track(query, message.from_user.id, requester_name)
+        else:
+            track = resolve_track(query, message.from_user.id, requester_name)
+        chat_id = message.chat.id
+        with queues.lock(chat_id):
+            current, pending = queues.snapshot(chat_id)
+            force = command_name in ("fplay", "fvplay")
+            if current is None or force:
+                try:
+                    start_track(chat_id, track)
+                    if force:
+                        queues.clear(chat_id)
+                        cleanup_track(current)
+                        for queued in pending:
+                            cleanup_track(queued)
+                    queues.set_current(chat_id, track)
+                    edit_status(message, status, 
+                        f"<b>▶️ Now Playing</b>\n{html.escape(track.title)}\n\nRequested by {mention(message.from_user)}",
+                        parse_mode="html",
+                    )
+                except Exception as exc:
+                    cleanup_track(track)
+                    edit_status(message, status, f"Couldn't start voice chat: <code>{html.escape(str(exc)[:300])}</code>", parse_mode="html")
+            else:
+                position = queues.add(chat_id, track)
+                edit_status(message, status, f"<b>➕ Added to queue</b>\n{html.escape(track.title)}\nPosition: <b>{position}</b>", parse_mode="html")
+    except Exception as exc:
+        cleanup_track(track)
+        log.exception("Track resolution failed")
+        edit_status(message, status, f"Couldn't find that track: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("queue") & filters.group)
+def queue_cmd(_, message):
+    current, pending = queues.snapshot(message.chat.id)
+    if not current and not pending:
+        return send_reply(message, "The queue is empty.")
+    lines = ["<b>🎶 NoxMusic Queue</b>"]
+    if current:
+        lines.append(f"\n<b>▶️ Now:</b> {html.escape(current.title)}")
+    for index, track in enumerate(pending[:10], 1):
+        lines.append(f"\n<code>{index}.</code> {html.escape(track.title)}")
+    if len(pending) > 10:
+        lines.append(f"\n…and {len(pending) - 10} more")
+    send_reply(message, "".join(lines), parse_mode="html")
+
+
+@bot.on_message(filters.command("skip") & filters.group)
+def skip_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can skip tracks.")
+    chat_id = message.chat.id
+    with queues.lock(chat_id):
+        next_track = queues.peek_next(chat_id)
+        current = queues.current(chat_id)
+        try:
+            if next_track:
+                start_track(chat_id, next_track)
+                queues.promote_next(chat_id)
+                cleanup_track(current)
+                send_reply(message, f"⏭️ Skipped. Now playing: <b>{html.escape(next_track.title)}</b>", parse_mode="html")
+            else:
+                players.leave(chat_id)
+                queues.clear(chat_id)
+                cleanup_track(current)
+                send_reply(message, "⏹️ Queue finished. Left the voice chat.")
+        except Exception as exc:
+            send_reply(message, f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+
+@bot.on_message(filters.command("remove") & filters.group)
+def remove_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can edit the queue.")
+    try:
+        position = int(message.command[1]) if len(message.command) > 1 else 0
+        track = queues.remove_at(message.chat.id, position)
+        cleanup_track(track)
+        send_reply(message, f"🗑 Removed: <b>{html.escape(track.title)}</b>", parse_mode="html")
+    except (ValueError, IndexError) as exc:
+        send_reply(message, f"Remove failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("move") & filters.group)
+def move_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can edit the queue.")
+    try:
+        source, target = int(message.command[1]), int(message.command[2])
+        queues.move(message.chat.id, source, target)
+        send_reply(message, f"↕️ Moved queue item {source} to {target}.")
+    except (ValueError, IndexError) as exc:
+        send_reply(message, f"Move failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("clear") & filters.group)
+def clear_queue_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can clear the queue.")
+    _, pending = queues.snapshot(message.chat.id)
+    count = queues.clear_pending(message.chat.id)
+    for track in pending:
+        cleanup_track(track)
+    send_reply(message, f"🧹 Cleared {count} pending track(s). Current playback continues.")

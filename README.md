@@ -28,17 +28,15 @@ NoxMusic is an independent implementation inspired by the feature set and workfl
 ```text
 NoxMusic/
 ├── .github/workflows/       # CI checks
-├── src/noxmusic/            # Python application package
-│   ├── __init__.py
-│   ├── __main__.py           # python -m noxmusic entry point
-│   ├── main.py               # Telegram handlers and startup
+├── src/noxmusic/
+│   ├── core/                 # Runtime, assistant manager and queue engine
+│   ├── database/             # MongoDB storage and fallback backend
+│   ├── platforms/            # YouTube and media-source resolvers
+│   ├── plugins/              # General, music, playback, admin and owner commands
+│   ├── utils/                # Translations and time helpers
 │   ├── config.py             # Environment configuration
-│   ├── downloader.py         # Track and media resolution
-│   ├── i18n.py               # Response translations
-│   ├── playback.py           # PyTgCalls assistant manager
-│   ├── queue.py              # Per-chat track queues
-│   ├── storage.py             # MongoDB and fallback storage
-│   └── timeutils.py           # Playback time helpers
+│   ├── main.py               # Application bootstrap and plugin loading
+│   └── __main__.py           # python -m noxmusic entry point
 ├── tests/                    # Automated tests
 ├── .env.example              # Environment template
 ├── Dockerfile                # VPS/container image
