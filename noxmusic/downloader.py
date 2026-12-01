@@ -118,6 +118,7 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
                 requester_id=requester_id,
                 requester_name=requester_name,
                 webpage_url=info.get("webpage_url") or query,
+                headers=info.get("http_headers") if isinstance(info.get("http_headers"), dict) else None,
             )
     except Exception as exc:
         log.warning("yt-dlp resolution failed: %s", exc)
@@ -150,4 +151,5 @@ def resolve_video_track(query: str, requester_id: int, requester_name: str) -> T
             requester_name=requester_name,
             webpage_url=info.get("webpage_url") or query,
             is_video=True,
+            headers=info.get("http_headers") if isinstance(info.get("http_headers"), dict) else None,
         )
