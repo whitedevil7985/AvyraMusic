@@ -12,6 +12,7 @@ from .config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, STRING_SESSIONS, LOG_
 from .downloader import resolve_track
 from .playback import PlaybackManager
 from .queue import queues, Track
+from .storage import add_access, remove_access, has_access, get_setting, set_setting, stats as storage_stats
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 log = logging.getLogger("noxmusic")
@@ -26,7 +27,9 @@ def mention(user) -> str:
 
 
 def is_admin(client: Client, chat_id: int, user_id: int) -> bool:
-    if user_id == OWNER_ID:
+    if user_id == OWNER_ID or has_access("sudo", user_id) or has_access("auth", user_id):
+        return True
+    if not get_setting(f"adminmode:{chat_id}", True):
         return True
     try:
         member = client.get_chat_member(chat_id, user_id)
@@ -81,6 +84,8 @@ def ping_cmd(_, message):
 def play_cmd(_, message):
     if len(message.command) < 2 and not message.reply_to_message:
         return message.reply_text("Usage: <code>/play song name or URL</code>", parse_mode="html")
+    if get_setting("maintenance", False) and message.from_user.id != OWNER_ID:
+        return message.reply_text("🛠 NoxMusic is under maintenance. Please try again later.")
     if not players.available:
         return message.reply_text("Assistant session missing. Configure <code>STRING_SESSIONS</code> first.", parse_mode="html")
     query = " ".join(message.command[1:]).strip()
@@ -180,6 +185,91 @@ def stop_cmd(_, message):
         message.reply_text("⏹️ Playback stopped and queue cleared.")
     except Exception as exc:
         message.reply_text(f"Stop failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+
+
+
+def _target_user(message) -> int | None:
+    if message.reply_to_message and message.reply_to_message.from_user:
+        return message.reply_to_message.from_user.id
+    if len(message.command) > 1:
+        try:
+            return int(message.command[1])
+        except ValueError:
+            return None
+    return None
+
+
+@bot.on_message(filters.command(["addsudo", "delsudo", "addauth", "delauth"]))
+def access_cmd(_, message):
+    if not message.from_user or message.from_user.id != OWNER_ID:
+        return message.reply_text("This command is owner-only.")
+    target = _target_user(message)
+    if target is None:
+        return message.reply_text("Reply to a user or provide a numeric user ID.")
+    command = message.command[0].lower()
+    kind = "sudo" if "sudo" in command else "auth"
+    if command.startswith("add"):
+        add_access(kind, target)
+        message.reply_text(f"✅ Added <code>{target}</code> to {kind} users.", parse_mode="html")
+    else:
+        remove_access(kind, target)
+        message.reply_text(f"✅ Removed <code>{target}</code> from {kind} users.", parse_mode="html")
+
+
+@bot.on_message(filters.command("maintenance"))
+def maintenance_cmd(_, message):
+    if not message.from_user or message.from_user.id != OWNER_ID:
+        return message.reply_text("This command is owner-only.")
+    value = message.command[1].lower() if len(message.command) > 1 else "status"
+    if value in ("on", "enable"):
+        set_setting("maintenance", True)
+    elif value in ("off", "disable"):
+        set_setting("maintenance", False)
+    elif value != "status":
+        return message.reply_text("Usage: /maintenance on|off|status")
+    state = "ON" if get_setting("maintenance", False) else "OFF"
+    message.reply_text(f"🛠 Maintenance mode: <b>{state}</b>", parse_mode="html")
+
+
+@bot.on_message(filters.command("adminmode") & filters.group)
+def adminmode_cmd(_, message):
+    if not message.from_user or message.from_user.id != OWNER_ID:
+        return message.reply_text("This command is owner-only.")
+    value = message.command[1].lower() if len(message.command) > 1 else "status"
+    if value in ("on", "enable"):
+        set_setting(f"adminmode:{message.chat.id}", True)
+    elif value in ("off", "disable"):
+        set_setting(f"adminmode:{message.chat.id}", False)
+    elif value != "status":
+        return message.reply_text("Usage: /adminmode on|off|status")
+    state = "ON" if get_setting(f"adminmode:{message.chat.id}", True) else "OFF"
+    message.reply_text(f"🔐 Admin-only controls: <b>{state}</b>", parse_mode="html")
+
+
+@bot.on_message(filters.command("playmode") & filters.group)
+def playmode_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return message.reply_text("Only group admins or authorized users can change play mode.")
+    value = message.command[1].lower() if len(message.command) > 1 else "everyone"
+    if value not in ("everyone", "admin"):
+        return message.reply_text("Usage: /playmode everyone|admin")
+    set_setting(f"playmode:{message.chat.id}", value)
+    message.reply_text(f"🎚 Play mode set to <b>{value}</b>.", parse_mode="html")
+
+
+@bot.on_message(filters.command("stats"))
+def stats_cmd(_, message):
+    data = storage_stats()
+    active = sum(len(player.active_chats) for player in players.players)
+    message.reply_text(
+        "<b>📊 NoxMusic Stats</b>\n"
+        f"Assistants: <code>{len(players.players)}</code>\n"
+        f"Active voice chats: <code>{active}</code>\n"
+        f"Sudo users: <code>{data['sudo']}</code>\n"
+        f"Authorized users: <code>{data['auth']}</code>\n"
+        f"Stored settings: <code>{data['settings']}</code>",
+        parse_mode="html",
+    )
 
 
 def main() -> None:
