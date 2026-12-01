@@ -15,6 +15,7 @@ _memory: dict[str, Any] = {
     "sudo": set(),
     "auth": set(),
     "settings": {},
+    "users": set(),
 }
 _db = None
 if MONGO_DB_URI:
@@ -106,3 +107,32 @@ def stats() -> dict[str, int]:
     else:
         result["settings"] = len(_memory["settings"])
     return result
+
+
+
+def register_user(user_id: int) -> None:
+    """Remember users who have opened the bot, for owner broadcasts."""
+    user_id = int(user_id)
+    with _lock:
+        if _db is None:
+            _memory["users"].add(user_id)
+            return
+        try:
+            _db.users.update_one(
+                {"user_id": user_id},
+                {"$set": {"user_id": user_id}},
+                upsert=True,
+            )
+        except PyMongoError:
+            log.exception("Could not register user %s", user_id)
+            _memory["users"].add(user_id)
+
+
+def get_users() -> list[int]:
+    if _db is None:
+        return sorted(_memory["users"])
+    try:
+        return [int(item["user_id"]) for item in _db.users.find({}, {"user_id": 1})]
+    except (PyMongoError, KeyError, TypeError, ValueError):
+        log.exception("Could not read registered users")
+        return sorted(_memory["users"])
