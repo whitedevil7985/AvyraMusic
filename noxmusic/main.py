@@ -136,6 +136,7 @@ def play_cmd(_, message):
                         parse_mode="html",
                     )
                 except Exception as exc:
+                    cleanup_track(track)
                     status.edit_text(f"Couldn't start voice chat: <code>{html.escape(str(exc)[:300])}</code>", parse_mode="html")
             else:
                 position = queues.add(chat_id, track)
