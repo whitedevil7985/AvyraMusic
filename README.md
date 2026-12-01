@@ -23,6 +23,31 @@ NoxMusic is an independent implementation inspired by the feature set and workfl
 - MongoDB-backed sudo/auth lists, settings and registered private users, with process-local fallback if MongoDB is not configured or unavailable.
 - GitHub Actions test workflow, Dockerfile and Heroku Procfile.
 
+## Project structure
+
+```text
+NoxMusic/
+├── .github/workflows/       # CI checks
+├── src/noxmusic/            # Python application package
+│   ├── __init__.py
+│   ├── __main__.py           # python -m noxmusic entry point
+│   ├── main.py               # Telegram handlers and startup
+│   ├── config.py             # Environment configuration
+│   ├── downloader.py         # Track and media resolution
+│   ├── i18n.py               # Response translations
+│   ├── playback.py           # PyTgCalls assistant manager
+│   ├── queue.py              # Per-chat track queues
+│   ├── storage.py             # MongoDB and fallback storage
+│   └── timeutils.py           # Playback time helpers
+├── tests/                    # Automated tests
+├── .env.example              # Environment template
+├── Dockerfile                # VPS/container image
+├── Procfile                  # Heroku worker process
+├── pyproject.toml            # Python build and test configuration
+├── setup.py                  # Package installation metadata
+└── requirements.txt          # Runtime dependencies
+```
+
 ## Setup
 
 Requirements:
