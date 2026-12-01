@@ -56,7 +56,6 @@ def _edit_track_status(message, status, track, heading, requester, keyboard):
         _track_message(track, heading, requester),
         parse_mode=ParseMode.HTML,
         reply_markup=keyboard,
-        disable_web_page_preview=True,
     )
 
 
@@ -92,7 +91,6 @@ def track_control_callback(_, query):
                 _track_message(next_track, "Started streaming", next_track.requester_name),
                 parse_mode="html",
                 reply_markup=_playing_keyboard(chat_id),
-                disable_web_page_preview=True,
             )
             return
         if action == "stop":
@@ -144,7 +142,6 @@ def track_control_callback(_, query):
                 _track_message(next_track, "Started streaming", next_track.requester_name),
                 parse_mode="html",
                 reply_markup=_playing_keyboard(chat_id),
-                disable_web_page_preview=True,
             )
     except Exception as exc:
         log.exception("Playback button action failed: %s", action)
