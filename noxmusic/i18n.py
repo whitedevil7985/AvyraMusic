@@ -1,7 +1,6 @@
 """English/Hindi response localization for NoxMusic."""
 from __future__ import annotations
 
-from .storage import get_setting
 
 EXACT = {
     "Your group voice-chat music companion.": "Aapka group voice-chat music companion.",
@@ -84,9 +83,9 @@ REPLACEMENTS = (
     ("Couldn't", "Nahi ho paaya"),
 )
 
-def translate(chat_id: int, text: str) -> str:
-    """Translate bot-authored text when a group has selected Hindi."""
-    if get_setting(f"language:{chat_id}", "en") != "hi":
+def translate(chat_id: int, text: str, language: str = "en") -> str:
+    """Translate bot-authored text using the language configured for a group."""
+    if language != "hi":
         return text
     result = EXACT.get(text, text)
     for source, target in REPLACEMENTS:
