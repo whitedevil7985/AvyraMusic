@@ -106,6 +106,7 @@ def stats() -> dict[str, int]:
             result["settings"] = len(_memory["settings"])
     else:
         result["settings"] = len(_memory["settings"])
+    result["users"] = len(get_users())
     return result
 
 
