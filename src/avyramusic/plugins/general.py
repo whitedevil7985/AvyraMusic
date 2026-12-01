@@ -6,24 +6,13 @@ from ._common import *
 from .. import __version__
 
 START_TEXT = (
-    "╭━━━〔 <b>🎧 AVYRAMUSIC</b> 〕━━━╮\n"
-    "┃\n"
-    "┃  <b>Your music. Your vibe.</b> 🎶\n"
-    "┃  Premium group voice-chat experience\n"
-    "┃\n"
-    "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
-    "Hey {name}! 👋\n"
-    "Welcome to <b>AvyraMusic</b> — bring your group's\n"
-    "favourite tracks to Telegram voice chats.\n\n"
-    "<b>✨ What you can do</b>\n"
-    "├ 🎵  Play songs with smart search\n"
-    "├ 📋  Manage your music queue\n"
-    "├ ⚡  Skip, pause, resume & control playback\n"
-    "└ 🤖  Multi-assistant voice streaming\n\n"
-    "<i>Add me to your group, start a voice chat,\n"
-    "and send</i> <code>/play song name</code> <i>to begin.</i>\n\n"
-    "<blockquote>🚀 <b>Made for music lovers.</b>\n"
-    "Version: <code>{version}</code></blockquote>"
+    "<b>🎵 AvyraMusic</b>\\n"
+    "Hey {name}! 👋\\n\\n"
+    "I stream music in your Telegram voice and video chats from YouTube, Spotify, SoundCloud, Apple Music and more.\\n\\n"
+    "<b>Enjoy high-quality audio, fast downloads and smooth playback.</b>\\n"
+    "Queue, loop, shuffle, seek and control playback speed with ease.\\n\\n"
+    "<i>Tap the buttons below to add me to your group or explore commands.</i>\\n\\n"
+    "<blockquote>🎧 Your music. Your vibe.\\nVersion: <code>{version}</code></blockquote>"
 )
 
 HELP_TEXT = (
@@ -51,8 +40,12 @@ def start_cmd(client, message):
     name = html.escape(message.from_user.first_name or "Music lover") if message.from_user else "Music lover"
     username = client.get_me().username
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("➕ Add to Group", url=f"https://t.me/{username}?startgroup=true")],
-        [InlineKeyboardButton("📖 Help & Commands", callback_data="avyra_help")],
+        [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true")],
+        [InlineKeyboardButton("❓ Help & Commands", callback_data="avyra_help")],
+        [
+            InlineKeyboardButton("📢 Updates", url="https://t.me/AvyraUpdates"),
+            InlineKeyboardButton("💬 Support", url="https://t.me/AvyraNetwork"),
+        ],
         [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
     ])
     send_reply(message, START_TEXT.format(name=name, version=__version__), parse_mode="html", reply_markup=keyboard)
@@ -81,8 +74,12 @@ def start_home_callback(client, query):
         START_TEXT.format(name=name, version=__version__),
         parse_mode="html",
         reply_markup=InlineKeyboardMarkup([
-            [InlineKeyboardButton("➕ Add to Group", url=f"https://t.me/{username}?startgroup=true")],
-            [InlineKeyboardButton("📖 Help & Commands", callback_data="avyra_help")],
+            [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true")],
+            [InlineKeyboardButton("❓ Help & Commands", callback_data="avyra_help")],
+            [
+                InlineKeyboardButton("📢 Updates", url="https://t.me/AvyraUpdates"),
+                InlineKeyboardButton("💬 Support", url="https://t.me/AvyraNetwork"),
+            ],
             [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
         ]),
     )
