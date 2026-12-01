@@ -129,7 +129,7 @@ def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
     """Resolve a video-capable URL (up to 720p) for PyTgCalls."""
     options = dict(YDL_BASE)
-    options["format"] = "best[height<=720]/best"
+    options["format"] = "best[height<=720][ext=mp4]/best[height<=720]/best"
     with YoutubeDL(options) as ydl:
         info = ydl.extract_info(query, download=False)
         if info and "entries" in info:
@@ -149,4 +149,5 @@ def resolve_video_track(query: str, requester_id: int, requester_name: str) -> T
             requester_id=requester_id,
             requester_name=requester_name,
             webpage_url=info.get("webpage_url") or query,
+            is_video=True,
         )
