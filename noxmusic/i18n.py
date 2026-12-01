@@ -41,6 +41,13 @@ EXACT = {
     "No playable video result was found.": "Koi playable video result nahi mila.",
 }
 REPLACEMENTS = (
+    ("Your group voice-chat music companion.", "Aapka group voice-chat music companion."),
+    ("Add me and an assistant account to your group, start a voice chat, then use", "Mujhe aur assistant account ko group mein add karein, voice chat start karein, phir"),
+    ("play or queue audio", "audio chalaayein ya queue karein"),
+    ("force play and clear queue", "force play aur queue clear karein"),
+    ("play video", "video chalaayein"),
+    ("force video playback", "force video playback"),
+    ("Reply to an audio/voice file with /play to stream it.", "Audio/voice file par /play reply karke stream karein."),
     ("🔎 Finding your track…", "🔎 Aapka track dhoondh rahe hain…"),
     ("Now:", "Abhi:"),
     ("▶️ Now Playing", "▶️ Abhi chal raha hai"),
