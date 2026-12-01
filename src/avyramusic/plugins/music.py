@@ -1,6 +1,149 @@
 """Track search, playback requests and queue editing commands."""
 from ._common import *
 from ..core.runtime import notify_track_started
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+
+def _duration_text(seconds):
+    seconds = max(0, int(seconds or 0))
+    if not seconds:
+        return "LIVE"
+    minutes, secs = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+def _track_message(track, heading, requester):
+    title = html.escape(track.title)
+    if track.webpage_url:
+        title = f'<a href="{html.escape(track.webpage_url, quote=True)}">{title}</a>'
+    return (
+        f"🎵 <b>{heading}</b>\n\n"
+        f"<b>Title:</b> {title}\n\n"
+        f"<b>Duration:</b> {_duration_text(track.duration)} min\n"
+        f"<b>Requested by:</b> <b>{html.escape(requester)}</b>"
+    )
+
+
+def _playing_keyboard(chat_id):
+    autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
+    return InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⏭", callback_data="avym:skip"),
+            InlineKeyboardButton("⏹", callback_data="avym:stop"),
+            InlineKeyboardButton("⏸", callback_data="avym:pause"),
+        ],
+        [
+            InlineKeyboardButton("➕", callback_data="avym:queue"),
+            InlineKeyboardButton("Close", callback_data="avym:close"),
+        ],
+        [InlineKeyboardButton(f"🔴 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay")],
+    ])
+
+
+def _queued_keyboard():
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton("Play Now", callback_data="avym:playnow"),
+        InlineKeyboardButton("Close", callback_data="avym:close"),
+    ]])
+
+
+def _edit_track_status(message, status, track, heading, requester, keyboard):
+    edit_status(
+        message,
+        status,
+        _track_message(track, heading, requester),
+        parse_mode="html",
+        reply_markup=keyboard,
+        disable_web_page_preview=True,
+    )
+
+
+@bot.on_callback_query(filters.regex("^avym:(skip|stop|pause|resume|queue|close|autoplay|playnow)$"))
+def track_control_callback(_, query):
+    action = query.data.split(":", 1)[1]
+    msg = query.message
+    chat_id = msg.chat.id
+    user = query.from_user
+    if action == "close":
+        query.answer()
+        msg.delete()
+        return
+    if not user or not is_admin(bot, chat_id, user.id):
+        return query.answer("Only group admins can use these controls.", show_alert=True)
+    try:
+        if action == "skip":
+            next_track = queues.peek_next(chat_id)
+            current = queues.current(chat_id)
+            if next_track is None:
+                players.leave(chat_id)
+                queues.clear(chat_id)
+                cleanup_track(current)
+                query.answer("Queue finished.")
+                msg.edit_text("⏹️ Playback stopped — queue is empty.")
+                return
+            start_track(chat_id, next_track)
+            queues.promote_next(chat_id)
+            notify_track_started(chat_id, next_track)
+            cleanup_track(current)
+            query.answer("Skipped.")
+            msg.edit_text(
+                _track_message(next_track, "Started streaming", next_track.requester_name),
+                parse_mode="html",
+                reply_markup=_playing_keyboard(chat_id),
+                disable_web_page_preview=True,
+            )
+            return
+        if action == "stop":
+            current, pending = queues.snapshot(chat_id)
+            players.leave(chat_id)
+            queues.clear(chat_id)
+            cleanup_track(current)
+            for item in pending:
+                cleanup_track(item)
+            query.answer("Playback stopped.")
+            msg.edit_text("⏹️ <b>Playback stopped and queue cleared.</b>", parse_mode="html")
+            return
+        if action in ("pause", "resume"):
+            players.call_action(chat_id, "pause" if action == "pause" else "resume")
+            query.answer("Paused." if action == "pause" else "Resumed.")
+            msg.edit_reply_markup(_playing_keyboard(chat_id))
+            return
+        if action == "queue":
+            current, pending = queues.snapshot(chat_id)
+            lines = ["<b>🎶 AvyraMusic Queue</b>"]
+            if current:
+                lines.append(f"\n▶️ {html.escape(current.title)}")
+            for index, track in enumerate(pending[:10], 1):
+                lines.append(f"\n{index}. {html.escape(track.title)}")
+            query.answer("\n".join(lines)[:190], show_alert=True)
+            return
+        if action == "autoplay":
+            key = f"autoplay:{chat_id}"
+            enabled = not bool(get_setting(key, False))
+            set_setting(key, enabled)
+            query.answer(f"Autoplay {'enabled' if enabled else 'disabled'}.")
+            msg.edit_reply_markup(_playing_keyboard(chat_id))
+            return
+        if action == "playnow":
+            next_track = queues.peek_next(chat_id)
+            if next_track is None:
+                return query.answer("There is no queued track.", show_alert=True)
+            current = queues.current(chat_id)
+            start_track(chat_id, next_track)
+            queues.promote_next(chat_id)
+            notify_track_started(chat_id, next_track)
+            cleanup_track(current)
+            query.answer("Playing now.")
+            msg.edit_text(
+                _track_message(next_track, "Started streaming", next_track.requester_name),
+                parse_mode="html",
+                reply_markup=_playing_keyboard(chat_id),
+                disable_web_page_preview=True,
+            )
+    except Exception as exc:
+        log.exception("Playback button action failed: %s", action)
+        query.answer(f"Action failed: {str(exc)[:150]}", show_alert=True)
 
 @bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay"]) & filters.group)
 def play_cmd(_, message):
