@@ -8,7 +8,7 @@ from pyrogram.enums import ChatMemberStatus, ParseMode
 from pytgcalls import idle
 
 from .. import __version__
-from ..config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, ASSISTANT_SESSIONS, LOG_LEVEL
+from ..config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, ASSISTANT_SESSIONS, LOG_LEVEL, LOGGER_ID
 from ..platforms.youtube import resolve_track, resolve_video_track, resolve_telegram_audio
 import os
 from .playback import PlaybackManager
@@ -70,6 +70,31 @@ def start_track(chat_id: int, track: Track) -> None:
     players.play(chat_id, track)
 
 
+def notify_track_started(chat_id: int, track: Track, chat_title: str | None = None) -> None:
+    """Send a best-effort playback event to the configured Telegram logger."""
+    if not LOGGER_ID:
+        return
+    try:
+        if not chat_title:
+            chat = bot.get_chat(chat_id)
+            chat_title = getattr(chat, "title", None) or str(chat_id)
+        assistant = players.assistant_label(chat_id) or "Unknown assistant"
+        media_type = "VIDEO" if track.is_video else "AUDIO"
+        requester = html.escape(track.requester_name or "Unknown")
+        message = (
+            "<b>🎵 AvyraMusic · Song Started</b>\\n"
+            f"<b>Group:</b> {html.escape(chat_title)}\\n"
+            f"<b>Group ID:</b> <code>{chat_id}</code>\\n"
+            f"<b>Track:</b> {html.escape(track.title)}\\n"
+            f"<b>Type:</b> {media_type}\\n"
+            f"<b>Requested by:</b> {requester} (<code>{track.requester_id}</code>)\\n"
+            f"<b>Assistant:</b> {html.escape(assistant)}"
+        )
+        bot.send_message(LOGGER_ID, message, parse_mode=ParseMode.HTML)
+    except Exception:
+        log.exception("Could not send playback event to LOGGER_ID for chat %s", chat_id)
+
+
 def cleanup_track(track: Track | None) -> None:
     if not track or not track.cleanup_path:
         return
@@ -104,6 +129,7 @@ def handle_stream_end(chat_id: int) -> None:
                 return
             try:
                 start_track(chat_id, next_track)
+                notify_track_started(chat_id, next_track)
                 log.info("Auto-playing %s in %s", next_track.title, chat_id)
                 return
             except Exception:
