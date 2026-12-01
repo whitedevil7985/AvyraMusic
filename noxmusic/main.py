@@ -9,7 +9,7 @@ from pytgcalls import idle
 
 from . import __version__
 from .config import API_ID, API_HASH, BOT_TOKEN, OWNER_ID, STRING_SESSIONS, LOG_LEVEL
-from .downloader import resolve_track, resolve_telegram_audio
+from .downloader import resolve_track, resolve_video_track, resolve_telegram_audio
 import os
 from .playback import PlaybackManager
 from .queue import queues, Track
@@ -104,7 +104,7 @@ def ping_cmd(_, message):
     message.reply_text(f"<b>⚡ NoxMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode="html")
 
 
-@bot.on_message(filters.command(["play", "fplay"]) & filters.group)
+@bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay"]) & filters.group)
 def play_cmd(_, message):
     if len(message.command) < 2 and not message.reply_to_message:
         return message.reply_text("Usage: <code>/play song name or URL</code>", parse_mode="html")
@@ -122,8 +122,11 @@ def play_cmd(_, message):
     track = None
     try:
         requester_name = message.from_user.first_name or "Listener"
+        command = message.command[0].lower()
         if not query and replied:
             track = resolve_telegram_audio(bot, replied, message.from_user.id, requester_name)
+        elif command in ("vplay", "fvplay"):
+            track = resolve_video_track(query, message.from_user.id, requester_name)
         else:
             track = resolve_track(query, message.from_user.id, requester_name)
         chat_id = message.chat.id
