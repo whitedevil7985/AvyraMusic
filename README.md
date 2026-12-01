@@ -120,7 +120,7 @@ AvyraMusic/
 - Python 3.11+
 - Telegram API ID and API hash
 - Telegram bot token
-- At least one valid Pyrogram user session for voice-chat playback
+- At least one valid Kurigram user session for voice-chat playback
 - FFmpeg and a group voice chat the assistant can join
 - MongoDB (recommended for persistent settings and access lists)
 
