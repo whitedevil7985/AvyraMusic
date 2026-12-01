@@ -133,7 +133,8 @@ Copy `.env.example` to `.env` and configure the variables:
 | `OWNER_ID` | Owner's numeric Telegram ID |
 | `SESSION`, `SESSION1`, `SESSION2`, ... | One assistant user session per variable |
 | `MONGO_DB_URI`, `DB_NAME` | Optional MongoDB connection and database |
-| `MUSIC_API_URL` | Optional fallback music API |
+| `ANANYA_API_URL`, `ANANYA_API_KEY` | Optional Ananya API for MP3 audio and MP4 video downloads; key required to enable it |
+| `MUSIC_API_URL` | Optional direct-stream provider, tried before yt-dlp |
 | `YOUTUBE_COOKIES` | Optional YouTube cookies file path |
 | `LOG_LEVEL` | Logging verbosity |
 
@@ -168,7 +169,7 @@ python -m avyramusic
 1. Create a Heroku app and set its stack to **container** (or use the app manifest when provisioning).
 2. Deploy the `main` branch; Heroku reads `heroku.yml` and builds the `worker` image from `Dockerfile`.
 3. Set the required Config Vars in **Settings → Config Vars**: `API_ID`, `API_HASH`, `BOT_TOKEN`, `OWNER_ID`, and `SESSION`.
-4. Add more assistant sessions as `SESSION1`, `SESSION2`, `SESSION3`, and so on. Optional MongoDB and music API settings can also be added there.
+4. Add more assistant sessions as `SESSION1`, `SESSION2`, `SESSION3`, and so on. Optional MongoDB, Ananya API URL/key, and music API settings can also be added there.
 5. Scale the `worker` process to `1` or more as needed. A worker dyno is a paid Heroku resource, so choose a plan that suits your budget.
 
 > **Note:** For Docker deployments, `heroku.yml` controls the build and run process; the `Procfile` remains as a fallback for buildpack-based deployments.
