@@ -14,6 +14,7 @@ class Track:
     webpage_url: str = ""
     cleanup_path: str = ""
     is_video: bool = False
+    headers: dict[str, str] | None = None
 
 class ChatQueue:
     """Thread-safe queues isolated by Telegram chat ID."""
