@@ -263,7 +263,7 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
             response = requests.get(
                 ANANYA_API_URL + "/download",
                 params={"url": video_id, "type": media_type, "api_key": ANANYA_API_KEY},
-                timeout=(4, 12),
+                timeout=(5, 60),
             )
             if response.status_code >= 500:
                 _mark_ananya_unavailable(f"HTTP {response.status_code}")
