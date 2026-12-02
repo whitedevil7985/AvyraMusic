@@ -6,7 +6,7 @@ from pyrogram.enums import ParseMode
 
 from .config import LOGGER_ID
 from .core.runtime import bot, players, log
-from .plugins import general, music, playback, admin, owner  # noqa: F401
+from .plugins import general, music, playback, admin, owner, settings, moderation, diagnostics, inline  # noqa: F401
 
 
 def main() -> None:
