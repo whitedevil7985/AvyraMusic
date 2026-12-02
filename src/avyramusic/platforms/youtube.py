@@ -43,6 +43,59 @@ def _ananya_unavailable_reason() -> str:
         return f"{_ananya_cooldown_reason}; retry in {int(remaining + 0.999)}s"
 
 
+
+# Reuse downloaded media by YouTube ID, like FallenAPI. Heroku's filesystem is
+# ephemeral, so this cache survives worker restarts only while the dyno disk does.
+_ANANYA_CACHE_DIR = Path(
+    os.getenv("ANANYA_CACHE_DIR", os.path.join(tempfile.gettempdir(), "avyramusic-ananya-cache"))
+).expanduser()
+_ANANYA_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60
+_ananya_download_locks: dict[str, threading.Lock] = {}
+_ananya_download_locks_guard = threading.Lock()
+
+
+def _ananya_cache_lock(key: str) -> threading.Lock:
+    with _ananya_download_locks_guard:
+        return _ananya_download_locks.setdefault(key, threading.Lock())
+
+
+def _cached_ananya_track(path: Path, title: str, query: str, duration: int,
+                         requester_id: int, requester_name: str, video: bool) -> Track | None:
+    try:
+        if not path.is_file() or path.stat().st_size <= 0:
+            return None
+        os.utime(path, None)
+        return Track(
+            title=title or query or "Unknown title",
+            url=str(path),
+            duration=duration,
+            requester_id=requester_id,
+            requester_name=requester_name,
+            webpage_url=query,
+            is_video=video,
+        )
+    except OSError:
+        return None
+
+
+def _prune_ananya_cache() -> None:
+    """Remove only cache files that have not been touched for seven days."""
+    cutoff = time.time() - _ANANYA_CACHE_TTL_SECONDS
+    try:
+        _ANANYA_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        with os.scandir(_ANANYA_CACHE_DIR) as entries:
+            for entry in entries:
+                if not entry.is_file(follow_symlinks=False) or entry.name.endswith(".part"):
+                    continue
+                try:
+                    if entry.stat(follow_symlinks=False).st_mtime < cutoff:
+                        os.remove(entry.path)
+                except OSError:
+                    pass
+    except OSError as exc:
+        log.warning("Could not prune Ananya media cache: %s", exc)
+
+
 def _safe_ananya_error(error: Exception) -> str:
     """Redact credentials embedded in requests exception URLs before logging."""
     message = str(error)
@@ -179,91 +232,105 @@ def resolve_playlist_tracks(
 
 
 def _download_ananya_track(video_id, query, title, duration, requester_id, requester_name, video=False):
-    """Fetch media using Ananya's /download response (stream_url or direct media)."""
+    """Download through Ananya once, then reuse a stable local file by video ID."""
     if not video_id:
         return None
-    unavailable = _ananya_unavailable_reason()
-    if unavailable:
-        log.warning("Skipping Ananya download for %s; API is temporarily unavailable (%s)", video_id, unavailable)
-        return None
+
     media_type = "video" if video else "audio"
     suffix = ".mp4" if video else ".mp3"
-    directory = tempfile.mkdtemp(prefix="avyramusic-ananya-")
-    target = os.path.join(directory, video_id + suffix)
-    keep_file = False
-    response = None
-    try:
-        response = requests.get(
-            ANANYA_API_URL + "/download",
-            params={"url": video_id, "type": media_type, "api_key": ANANYA_API_KEY},
-            timeout=(4, 12),
+    cache_key = f"{video_id}{suffix}"
+    target = _ANANYA_CACHE_DIR / cache_key
+    part = _ANANYA_CACHE_DIR / (cache_key + ".part")
+
+    # Serialize identical downloads so two groups requesting the same song
+    # cannot race while writing the same cache file.
+    with _ananya_cache_lock(cache_key):
+        cached = _cached_ananya_track(
+            target, title, query, duration, requester_id, requester_name, video
         )
-        if response.status_code >= 500:
-            _mark_ananya_unavailable(f"HTTP {response.status_code}")
-        response.raise_for_status()
-        content_type = (response.headers.get("Content-Type") or "").lower()
-        stream_url = None
-        if "json" in content_type:
-            try:
-                data = response.json()
-            except ValueError as exc:
-                raise RuntimeError("Ananya /download returned invalid JSON") from exc
-            if data.get("status") != "success":
-                raise RuntimeError(str(data.get("error") or data.get("message") or "Ananya download failed"))
-            stream_url = data.get("stream_url")
-            if not stream_url:
-                telegram_link = data.get("link")
-                if telegram_link:
-                    raise RuntimeError(
-                        "Ananya returned a Telegram file link instead of stream_url; "
-                        "the API response must expose stream_url for this player"
-                    )
-                raise RuntimeError("Ananya response contains neither stream_url nor media")
-        else:
-            # Some deployments return the media bytes directly.
-            with open(target, "wb") as output:
-                for chunk in response.iter_content(chunk_size=262144):
-                    if chunk:
-                        output.write(chunk)
-        response.close()
-        if stream_url:
-            with requests.get(stream_url, stream=True, timeout=(5, 90)) as media:
-                media.raise_for_status()
-                with open(target, "wb") as output:
-                    for chunk in media.iter_content(chunk_size=262144):
+        if cached:
+            log.info("Ananya media cache hit: %s", cache_key)
+            return cached
+
+        unavailable = _ananya_unavailable_reason()
+        if unavailable:
+            log.warning("Skipping Ananya download for %s; API is temporarily unavailable (%s)", video_id, unavailable)
+            return None
+
+        response = None
+        try:
+            _ANANYA_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            response = requests.get(
+                ANANYA_API_URL + "/download",
+                params={"url": video_id, "type": media_type, "api_key": ANANYA_API_KEY},
+                timeout=(4, 12),
+            )
+            if response.status_code >= 500:
+                _mark_ananya_unavailable(f"HTTP {response.status_code}")
+            response.raise_for_status()
+            content_type = (response.headers.get("Content-Type") or "").lower()
+            stream_url = None
+            if "json" in content_type:
+                try:
+                    data = response.json()
+                except ValueError as exc:
+                    raise RuntimeError("Ananya /download returned invalid JSON") from exc
+                if data.get("status") != "success":
+                    raise RuntimeError(str(data.get("error") or data.get("message") or "Ananya download failed"))
+                stream_url = data.get("stream_url")
+                if not stream_url:
+                    telegram_link = data.get("link")
+                    if telegram_link:
+                        raise RuntimeError(
+                            "Ananya returned a Telegram file link instead of stream_url; "
+                            "the API response must expose stream_url for this player"
+                        )
+                    raise RuntimeError("Ananya response contains neither stream_url nor media")
+            else:
+                with open(part, "wb") as output:
+                    for chunk in response.iter_content(chunk_size=262144):
                         if chunk:
                             output.write(chunk)
-        if not os.path.isfile(target) or os.path.getsize(target) == 0:
-            raise RuntimeError("Ananya returned an empty media file")
-        keep_file = True
-        return Track(
-            title=title or query or "Unknown title",
-            url=target,
-            duration=duration,
-            requester_id=requester_id,
-            requester_name=requester_name,
-            webpage_url=query,
-            cleanup_path=target,
-            is_video=video,
-        )
-    except (requests.RequestException, OSError, RuntimeError) as exc:
-        status_code = getattr(response, "status_code", None)
-        if status_code and status_code >= 500:
-            _mark_ananya_unavailable(f"HTTP {status_code}")
-        elif isinstance(exc, requests.Timeout):
-            _mark_ananya_unavailable("request timed out", seconds=30)
-        log.error("Ananya %s download failed for %s: %s", media_type, video_id, _safe_ananya_error(exc))
-        return None
-    finally:
-        try:
             response.close()
-        except Exception:
-            pass
-        if not keep_file:
+            if stream_url:
+                with requests.get(stream_url, stream=True, timeout=(5, 90)) as media:
+                    media.raise_for_status()
+                    with open(part, "wb") as output:
+                        for chunk in media.iter_content(chunk_size=262144):
+                            if chunk:
+                                output.write(chunk)
+
+            if not part.is_file() or part.stat().st_size == 0:
+                raise RuntimeError("Ananya returned an empty media file")
+            os.replace(part, target)
+            _prune_ananya_cache()
+            log.info("Ananya media cached: %s", cache_key)
+            return Track(
+                title=title or query or "Unknown title",
+                url=str(target),
+                duration=duration,
+                requester_id=requester_id,
+                requester_name=requester_name,
+                webpage_url=query,
+                is_video=video,
+            )
+        except (requests.RequestException, OSError, RuntimeError) as exc:
+            status_code = getattr(response, "status_code", None)
+            if status_code and status_code >= 500:
+                _mark_ananya_unavailable(f"HTTP {status_code}")
+            elif isinstance(exc, requests.Timeout):
+                _mark_ananya_unavailable("request timed out", seconds=30)
+            log.error("Ananya %s download failed for %s: %s", media_type, video_id, _safe_ananya_error(exc))
+            return None
+        finally:
+            if response is not None:
+                try:
+                    response.close()
+                except Exception:
+                    pass
             try:
-                if os.path.exists(target):
-                    os.remove(target)
-                os.rmdir(directory)
+                if part.exists():
+                    part.unlink()
             except OSError:
                 pass
 
