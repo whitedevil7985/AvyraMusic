@@ -505,10 +505,7 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
     """Pick and resolve one unseen YouTube mix recommendation, following FallenAPI's flow."""
     seed_id = _youtube_video_id(current.webpage_url or current.url)
     if not seed_id:
-        seed = _search_youtube_video(current.title)
-        seed_id = seed.get("id") if seed else None
-    if not seed_id:
-        raise ValueError("Current track has no YouTube recommendation seed")
+        raise ValueError("Current track has no video ID for Ananya recommendations")
 
     # Use Ananya's own recommendation endpoint; do not contact YouTube directly.
     recommendations = _ananya_api_results(
