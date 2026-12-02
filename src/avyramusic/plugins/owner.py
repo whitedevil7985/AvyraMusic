@@ -5,6 +5,10 @@ from ..database.storage import get_chats
 
 @bot.on_message(filters.command("stats"))
 def stats_cmd(_, message):
+    if not message.from_user or (
+        message.from_user.id != OWNER_ID and not has_access("sudo", message.from_user.id)
+    ):
+        return send_reply(message, "This command is owner/sudo-only.")
     data = storage_stats()
     active = sum(len(player.active_chats) for player in players.players)
     send_reply(message, 
