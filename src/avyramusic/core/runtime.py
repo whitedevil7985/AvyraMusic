@@ -300,13 +300,13 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
                 [
                     InlineKeyboardButton("⏭ Skip", callback_data="avym:skip", style=ButtonStyle.PRIMARY),
                     InlineKeyboardButton("⏹ Stop", callback_data="avym:stop", style=ButtonStyle.DANGER),
-                    InlineKeyboardButton("▶️ Resume" if paused else "⏸ Pause", callback_data="avym:resume" if paused else "avym:pause", style=ButtonStyle.SUCCESS if paused else "primary"),
+                    InlineKeyboardButton("▶️ Resume" if paused else "⏸ Pause", callback_data="avym:resume" if paused else "avym:pause", style=ButtonStyle.SUCCESS if paused else ButtonStyle.PRIMARY),
                 ],
                 [
                     InlineKeyboardButton("➕ Queue", callback_data="avym:queue", style=ButtonStyle.PRIMARY),
                     InlineKeyboardButton("✖ Close", callback_data="avym:close", style=ButtonStyle.DANGER),
                 ],
-                [InlineKeyboardButton(f"🎧 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay", style=ButtonStyle.SUCCESS if autoplay else "primary")],
+                [InlineKeyboardButton(f"🎧 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay", style=ButtonStyle.SUCCESS if autoplay else ButtonStyle.PRIMARY)],
             ]
             vote_threshold = int(get_setting(f"voteskip_threshold:{chat_id}", 0) or 0)
             if vote_threshold > 0:
