@@ -201,8 +201,10 @@ python -m avyramusic
 Run the automated test suite before deploying:
 
 ```bash
+pip install -r requirements.txt
 pip install -e . pytest
-python -m compileall -q src tests
+python -m compileall -q src/avyramusic tests
+PYTHONPATH=src API_ID=123456 API_HASH=0123456789abcdef0123456789abcdef BOT_TOKEN=123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi OWNER_ID=123456789 python -c "import avyramusic.main"
 python -m pytest -q
 ```
 
