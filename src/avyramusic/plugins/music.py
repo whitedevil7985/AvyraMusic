@@ -32,19 +32,56 @@ def _track_message(track, heading, requester):
 def _playing_keyboard(chat_id):
     autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
     repeat = str(get_setting(f"repeat:{chat_id}", "off") or "off").upper()
-    return InlineKeyboardMarkup([
+    rows = [
         [
             InlineKeyboardButton("⏭", callback_data="avym:skip"),
             InlineKeyboardButton("⏹", callback_data="avym:stop"),
             InlineKeyboardButton("▶️" if get_setting(f"paused:{chat_id}", False) else "⏸", callback_data="avym:resume" if get_setting(f"paused:{chat_id}", False) else "avym:pause"),
         ],
         [
-            InlineKeyboardButton("➕", callback_data="avym:queue"),
+            InlineKeyboardButton("➕ Queue", callback_data="avym:queue"),
             InlineKeyboardButton("Close", callback_data="avym:close"),
         ],
         [InlineKeyboardButton(f"🔴 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay")],
         [InlineKeyboardButton("🔁 REPEAT: " + repeat.upper(), callback_data="avym:repeat")],
-    ])
+    ]
+    threshold = int(get_setting(f"voteskip_threshold:{chat_id}", 0) or 0)
+    if threshold > 0:
+        votes = get_setting(f"voteskip_votes:{chat_id}", [])
+        count = len(votes) if isinstance(votes, list) else 0
+        rows.append([InlineKeyboardButton(f"🗳 VOTE SKIP · {count}/{threshold}", callback_data="avym:voteskip")])
+    return InlineKeyboardMarkup(rows)
+
+
+def _queue_text(chat_id):
+    current, pending = queues.snapshot(chat_id)
+    lines = ["<b>🎶 AvyraMusic Queue</b>"]
+    if current:
+        lines.append(f"\n▶️ <b>Now:</b> {html.escape(current.title)}")
+    for index, track in enumerate(pending[:10], 1):
+        lines.append(f"\n<code>{index}.</code> {html.escape(track.title)}")
+    if len(pending) > 10:
+        lines.append(f"\n…and {len(pending) - 10} more")
+    if not current and not pending:
+        lines.append("\nThe queue is empty.")
+    return "".join(lines)
+
+
+def _queue_keyboard(chat_id):
+    _, pending = queues.snapshot(chat_id)
+    rows = []
+    for index, track in enumerate(pending[:8], 1):
+        label = (track.title or "Track").strip()
+        if len(label) > 24:
+            label = label[:21] + "…"
+        rows.append([
+            InlineKeyboardButton(f"▶ {index}. {label}", callback_data=f"avym:qplay:{index}"),
+            InlineKeyboardButton("✖ Remove", callback_data=f"avym:qremove:{index}"),
+        ])
+    if rows:
+        rows.append([InlineKeyboardButton("🔄 Refresh", callback_data="avym:qrefresh")])
+    rows.append([InlineKeyboardButton("Close", callback_data="avym:close")])
+    return InlineKeyboardMarkup(rows)
 
 
 def _queued_keyboard(position):
@@ -65,7 +102,7 @@ def _edit_track_status(message, status, track, heading, requester, keyboard):
     )
 
 
-@bot.on_callback_query(filters.regex("^avym:(skip|stop|pause|resume|queue|close|autoplay|repeat|playnow(?::[1-9][0-9]*)?)$"))
+@bot.on_callback_query(filters.regex("^avym:(skip|stop|pause|resume|queue|close|autoplay|repeat|voteskip|playnow(?::[1-9][0-9]*)?)$"))
 def track_control_callback(_, query):
     action = query.data.split(":", 1)[1]
     msg = query.message
@@ -74,6 +111,59 @@ def track_control_callback(_, query):
     if action == "close":
         query.answer()
         msg.delete()
+        return
+    if action == "voteskip":
+        threshold = int(get_setting(f"voteskip_threshold:{chat_id}", 0) or 0)
+        current = queues.current(chat_id)
+        if threshold < 2:
+            return query.answer("Vote skip is disabled in this group.", show_alert=True)
+        if not current:
+            return query.answer("Nothing is playing right now.", show_alert=True)
+        if not user:
+            return query.answer("Your account could not be identified.", show_alert=True)
+        votes = get_setting(f"voteskip_votes:{chat_id}", [])
+        votes = votes if isinstance(votes, list) else []
+        if user.id in votes:
+            return query.answer(f"You have already voted ({len(votes)}/{threshold}).", show_alert=True)
+        votes.append(user.id)
+        set_setting(f"voteskip_votes:{chat_id}", votes)
+        if len(votes) < threshold:
+            query.answer(f"Vote registered: {len(votes)}/{threshold}")
+            msg.edit_reply_markup(_playing_keyboard(chat_id))
+            return
+        set_setting(f"voteskip_votes:{chat_id}", [])
+        current, pending = queues.snapshot(chat_id)
+        try:
+            if pending:
+                next_track = pending[0]
+                start_track(chat_id, next_track)
+                next_track, discarded = queues.promote_at_discarding_previous(chat_id, 1)
+                for item in discarded:
+                    cleanup_track(item)
+                cleanup_track(current)
+                notify_track_started(chat_id, next_track)
+                query.answer("🗳 Vote passed. Track skipped!")
+                msg.edit_text(
+                    _track_message(next_track, "Now Playing", next_track.requester_name),
+                    parse_mode="html",
+                    reply_markup=_playing_keyboard(chat_id),
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
+                )
+            elif current and get_setting(f"autoplay:{chat_id}", False):
+                set_setting(f"repeat:{chat_id}", "off")
+                set_setting(f"loop:{chat_id}", False)
+                handle_stream_end(chat_id, msg)
+                query.answer("🗳 Vote passed. Autoplay is finding the next track…")
+                msg.edit_text("🔄 <b>Vote passed — finding the next song…</b>", parse_mode="html")
+            else:
+                players.leave(playback_chat_id(chat_id))
+                queues.clear(chat_id)
+                cleanup_track(current)
+                query.answer("🗳 Vote passed. Playback stopped.")
+                msg.edit_text("⏹️ <b>Vote passed — playback stopped.</b>", parse_mode="html")
+        except Exception as exc:
+            log.exception("Vote-skip failed in chat %s", chat_id)
+            query.answer(f"Vote passed, but skip failed: {str(exc)[:120]}", show_alert=True)
         return
     if not user or not is_admin(bot, chat_id, user.id):
         return query.answer("Only group admins can use these controls.", show_alert=True)
@@ -100,6 +190,7 @@ def track_control_callback(_, query):
                 return
             start_track(chat_id, next_track)
             queues.promote_next(chat_id)
+            set_setting(f"voteskip_votes:{chat_id}", [])
             notify_track_started(chat_id, next_track)
             cleanup_track(current)
             query.answer("Skipped.")
@@ -128,13 +219,14 @@ def track_control_callback(_, query):
             msg.edit_reply_markup(_playing_keyboard(chat_id))
             return
         if action == "queue":
-            current, pending = queues.snapshot(chat_id)
-            lines = ["<b>🎶 AvyraMusic Queue</b>"]
-            if current:
-                lines.append(f"\n▶️ {html.escape(current.title)}")
-            for index, track in enumerate(pending[:10], 1):
-                lines.append(f"\n{index}. {html.escape(track.title)}")
-            query.answer("\n".join(lines)[:190], show_alert=True)
+            bot.send_message(
+                chat_id,
+                _queue_text(chat_id),
+                parse_mode="html",
+                reply_markup=_queue_keyboard(chat_id),
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+            query.answer("Queue opened.")
             return
         if action == "autoplay":
             key = f"autoplay:{chat_id}"
@@ -189,7 +281,7 @@ def track_control_callback(_, query):
         log.exception("Playback button action failed: %s", action)
         query.answer(f"Action failed: {str(exc)[:150]}", show_alert=True)
 
-@bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay"]) & filters.group)
+@bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay", "live"]) & filters.group)
 def play_cmd(_, message):
     if not message.from_user:
         return send_reply(message, "Anonymous admins cannot request tracks. Send the command from your personal account.")
@@ -205,6 +297,8 @@ def play_cmd(_, message):
     if not players.available:
         return send_reply(message, "Assistant session missing. Configure <code>SESSION, SESSION1, SESSION2, ...</code> first.", parse_mode="html")
     query = " ".join(message.command[1:]).strip()
+    if command_name == "live" and (not query or not is_direct_stream_url(query)):
+        return send_reply(message, "Usage: /live https://example.com/live.m3u8")
     replied = message.reply_to_message
     if not query and not replied:
         return send_reply(message, "Reply to an audio file or use <code>/play song name</code>.", parse_mode="html")
@@ -235,6 +329,7 @@ def play_cmd(_, message):
                         for item in pending:
                             cleanup_track(item)
                     queues.set_current(chat_id, first)
+                    set_setting(f"voteskip_votes:{chat_id}", [])
                     for item in rest:
                         queues.add(chat_id, item)
                     set_setting(f"autoplay:{chat_id}", False)
@@ -282,6 +377,7 @@ def play_cmd(_, message):
                     if current is None:
                         set_setting(f"autoplay:{chat_id}", False)
                     queues.set_current(chat_id, track)
+                    set_setting(f"voteskip_votes:{chat_id}", [])
                     set_setting(f"autoplay_history:{chat_id}", [])
                     notify_track_started(chat_id, track, message.chat.title)
                     _edit_track_status(
@@ -307,17 +403,66 @@ def play_cmd(_, message):
 
 @bot.on_message(filters.command("queue") & filters.group)
 def queue_cmd(_, message):
-    current, pending = queues.snapshot(message.chat.id)
-    if not current and not pending:
-        return send_reply(message, "The queue is empty.")
-    lines = ["<b>🎶 AvyraMusic Queue</b>"]
-    if current:
-        lines.append(f"\n<b>▶️ Now:</b> {html.escape(current.title)}")
-    for index, track in enumerate(pending[:10], 1):
-        lines.append(f"\n<code>{index}.</code> {html.escape(track.title)}")
-    if len(pending) > 10:
-        lines.append(f"\n…and {len(pending) - 10} more")
-    send_reply(message, "".join(lines), parse_mode="html", link_preview_options=LinkPreviewOptions(is_disabled=True))
+    send_reply(
+        message,
+        _queue_text(message.chat.id),
+        parse_mode="html",
+        reply_markup=_queue_keyboard(message.chat.id),
+        link_preview_options=LinkPreviewOptions(is_disabled=True),
+    )
+
+
+@bot.on_callback_query(filters.regex(r"^avym:q(play|remove):[1-9][0-9]*$|^avym:qrefresh$"))
+def queue_action_callback(_, query):
+    message = query.message
+    user = query.from_user
+    chat_id = message.chat.id
+    if not user or not is_admin(bot, chat_id, user.id):
+        return query.answer("Only group admins can manage the queue.", show_alert=True)
+    if query.data == "avym:qrefresh":
+        query.answer("Queue refreshed.")
+        message.edit_text(
+            _queue_text(chat_id),
+            parse_mode="html",
+            reply_markup=_queue_keyboard(chat_id),
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
+        )
+        return
+    _, kind, position_text = query.data.split(":")
+    position = int(position_text)
+    try:
+        if kind == "remove":
+            removed = queues.remove_at(chat_id, position)
+            cleanup_track(removed)
+            query.answer("Removed from queue.")
+            message.edit_text(
+                _queue_text(chat_id),
+                parse_mode="html",
+                reply_markup=_queue_keyboard(chat_id),
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+            return
+        current, pending = queues.snapshot(chat_id)
+        if position < 1 or position > len(pending):
+            return query.answer("That queue item is no longer available.", show_alert=True)
+        selected = pending[position - 1]
+        start_track(chat_id, selected)
+        selected, discarded = queues.promote_at_discarding_previous(chat_id, position)
+        for item in discarded:
+            cleanup_track(item)
+        cleanup_track(current)
+        set_setting(f"voteskip_votes:{chat_id}", [])
+        notify_track_started(chat_id, selected)
+        query.answer("▶️ Playing selected track now.")
+        message.edit_text(
+            _track_message(selected, "Started streaming", selected.requester_name),
+            parse_mode="html",
+            reply_markup=_playing_keyboard(chat_id),
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
+        )
+    except Exception as exc:
+        log.exception("Queue action %s failed in %s", query.data, chat_id)
+        query.answer(f"Queue action failed: {str(exc)[:120]}", show_alert=True)
 
 
 @bot.on_message(filters.command("skip") & filters.group)
@@ -341,6 +486,7 @@ def skip_cmd(_, message):
             try:
                 start_track(chat_id, next_track)
                 next_track, discarded = queues.promote_at_discarding_previous(chat_id, position)
+                set_setting(f"voteskip_votes:{chat_id}", [])
                 for item in discarded:
                     cleanup_track(item)
                 cleanup_track(current)
