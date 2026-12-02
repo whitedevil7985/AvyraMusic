@@ -105,11 +105,88 @@ REPLACEMENTS = (
     ("Couldn't", "Nahi ho paaya"),
 )
 
+EXACT_BY_LANGUAGE = {
+    "hi": EXACT,
+    "bn": {
+        "The queue is empty.": "কিউ খালি আছে।",
+        "Nothing is playing right now.": "এখন কিছু চলছে না।",
+        "Only group admins can skip tracks.": "শুধুমাত্র গ্রুপ অ্যাডমিন ট্র্যাক স্কিপ করতে পারেন।",
+        "Only group admins can pause playback.": "শুধুমাত্র গ্রুপ অ্যাডমিন প্লেব্যাক পজ করতে পারেন।",
+        "Only group admins can resume playback.": "শুধুমাত্র গ্রুপ অ্যাডমিন প্লেব্যাক চালু করতে পারেন।",
+        "This command is owner-only.": "এই কমান্ডটি শুধুমাত্র বট মালিকের জন্য।",
+        "🛠 AvyraMusic is under maintenance. Please try again later.": "🛠 AvyraMusic রক্ষণাবেক্ষণে আছে। পরে আবার চেষ্টা করুন।",
+    },
+    "ur": {
+        "The queue is empty.": "قطار خالی ہے۔",
+        "Nothing is playing right now.": "ابھی کچھ نہیں چل رہا۔",
+        "Only group admins can skip tracks.": "صرف گروپ ایڈمن ٹریک اسکیپ کر سکتے ہیں۔",
+        "Only group admins can pause playback.": "صرف گروپ ایڈمن پلے بیک روک سکتے ہیں۔",
+        "Only group admins can resume playback.": "صرف گروپ ایڈمن پلے بیک دوبارہ چلا سکتے ہیں۔",
+        "This command is owner-only.": "یہ کمانڈ صرف بوٹ کے مالک کے لیے ہے۔",
+        "🛠 AvyraMusic is under maintenance. Please try again later.": "🛠 AvyraMusic کی دیکھ بھال جاری ہے۔ بعد میں کوشش کریں۔",
+    },
+    "es": {
+        "The queue is empty.": "La cola está vacía.",
+        "Nothing is playing right now.": "No se está reproduciendo nada.",
+        "Only group admins can skip tracks.": "Solo los administradores del grupo pueden saltar canciones.",
+        "Only group admins can pause playback.": "Solo los administradores del grupo pueden pausar la reproducción.",
+        "Only group admins can resume playback.": "Solo los administradores del grupo pueden reanudar la reproducción.",
+        "This command is owner-only.": "Este comando es solo para el propietario del bot.",
+        "🛠 AvyraMusic is under maintenance. Please try again later.": "🛠 AvyraMusic está en mantenimiento. Inténtalo más tarde.",
+    },
+    "fr": {
+        "The queue is empty.": "La file d’attente est vide.",
+        "Nothing is playing right now.": "Aucune lecture en cours.",
+        "Only group admins can skip tracks.": "Seuls les administrateurs du groupe peuvent passer les titres.",
+        "Only group admins can pause playback.": "Seuls les administrateurs du groupe peuvent mettre la lecture en pause.",
+        "Only group admins can resume playback.": "Seuls les administrateurs du groupe peuvent reprendre la lecture.",
+        "This command is owner-only.": "Cette commande est réservée au propriétaire du bot.",
+        "🛠 AvyraMusic is under maintenance. Please try again later.": "🛠 AvyraMusic est en maintenance. Réessayez plus tard.",
+    },
+}
+
+REPLACEMENTS_BY_LANGUAGE = {
+    "hi": REPLACEMENTS,
+    "bn": [
+        ("▶️ Playback resumed.", "▶️ প্লেব্যাক আবার চালু হয়েছে।"),
+        ("⏸️ Playback paused.", "⏸️ প্লেব্যাক暂停 করা হয়েছে।"),
+        ("⏹️ Playback stopped and queue cleared.", "⏹️ প্লেব্যাক বন্ধ এবং কিউ পরিষ্কার করা হয়েছে।"),
+        ("🔎 Finding your track…", "🔎 আপনার গান খোঁজা হচ্ছে…"),
+        ("➕ Added to queue", "➕ কিউতে যোগ করা হয়েছে"),
+    ],
+    "ur": [
+        ("▶️ Playback resumed.", "▶️ پلے بیک دوبارہ شروع ہو گیا۔"),
+        ("⏸️ Playback paused.", "⏸️ پلے بیک روک دیا گیا۔"),
+        ("⏹️ Playback stopped and queue cleared.", "⏹️ پلے بیک بند اور قطار صاف کر دی گئی۔"),
+        ("🔎 Finding your track…", "🔎 آپ کا گانا تلاش کیا جا رہا ہے…"),
+        ("➕ Added to queue", "➕ قطار میں شامل کیا گیا"),
+    ],
+    "es": [
+        ("▶️ Playback resumed.", "▶️ Reproducción reanudada."),
+        ("⏸️ Playback paused.", "⏸️ Reproducción en pausa."),
+        ("⏹️ Playback stopped and queue cleared.", "⏹️ Reproducción detenida y cola vaciada."),
+        ("🔎 Finding your track…", "🔎 Buscando tu canción…"),
+        ("➕ Added to queue", "➕ Añadido a la cola"),
+    ],
+    "fr": [
+        ("▶️ Playback resumed.", "▶️ Lecture reprise."),
+        ("⏸️ Playback paused.", "⏸️ Lecture mise en pause."),
+        ("⏹️ Playback stopped and queue cleared.", "⏹️ Lecture arrêtée et file vidée."),
+        ("🔎 Finding your track…", "🔎 Recherche de votre titre…"),
+        ("➕ Added to queue", "➕ Ajouté à la file"),
+    ],
+}
+
+
 def translate(chat_id: int, text: str, language: str = "en") -> str:
-    """Translate bot-authored text using the language configured for a group."""
-    if language != "hi":
+    """Translate common bot responses; unsupported strings remain in English."""
+    language = (language or "en").lower()
+    if language == "en":
         return text
-    result = EXACT.get(text, text)
-    for source, target in REPLACEMENTS:
+    exact = EXACT_BY_LANGUAGE.get(language)
+    if exact is None:
+        return text
+    result = exact.get(text, text)
+    for source, target in REPLACEMENTS_BY_LANGUAGE.get(language, []):
         result = result.replace(source, target)
     return result
