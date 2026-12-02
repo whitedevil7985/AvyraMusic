@@ -73,6 +73,17 @@ class ChatQueue:
             self._current[chat_id] = self._pending[chat_id].popleft()
             return self._current[chat_id]
 
+    def promote_at(self, chat_id: int, position: int) -> Track:
+        """Promote a selected 1-based pending position, preserving other items."""
+        with self.lock(chat_id):
+            items = list(self._pending[chat_id])
+            if position < 1 or position > len(items):
+                raise IndexError("Queue position is out of range")
+            selected = items.pop(position - 1)
+            self._pending[chat_id] = deque(items)
+            self._current[chat_id] = selected
+            return selected
+
     def remove_at(self, chat_id: int, position: int) -> Track:
         with self.lock(chat_id):
             if position < 1 or position > len(self._pending[chat_id]):
