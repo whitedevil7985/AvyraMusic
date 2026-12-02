@@ -1,11 +1,14 @@
 """Start, help and basic utility commands."""
 import html
+import logging
+log = logging.getLogger('avyramusic.general')
 from pyrogram import filters
 from pyrogram.enums import ParseMode
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto
 from ._common import *
 from .. import __version__
-from ..config import START_IMAGE
+from ..config import START_IMAGE, LOGGER_ID
+from ..database.storage import register_chat
 
 START_TEXT = (
     "<b>🎵 AvyraMusic</b>\n"
@@ -160,3 +163,38 @@ def id_cmd(_, message):
 @bot.on_message(filters.command("ping"))
 def ping_cmd(_, message):
     send_reply(message, f"<b>⚡ AvyraMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode=ParseMode.HTML)
+
+
+
+@bot.on_message(filters.command("start") & filters.group)
+def start_group_cmd(_, message):
+    register_chat(message.chat.id)
+    send_reply(
+        message,
+        "🎵 <b>AvyraMusic is ready!</b>\nUse <code>/play song name</code> to start music.\nUse <code>/help</code> to see all commands.",
+        parse_mode=ParseMode.HTML,
+    )
+
+
+@bot.on_message(filters.new_chat_members)
+def bot_added_to_group(_, message):
+    me = bot.get_me()
+    if not any(member.id == me.id for member in (message.new_chat_members or [])):
+        return
+    register_chat(message.chat.id)
+    log.info("AvyraMusic added to group: %s (%s)", message.chat.title, message.chat.id)
+    if LOGGER_ID:
+        try:
+            title = html.escape(message.chat.title or "Telegram group")
+            added_by = message.from_user
+            actor = html.escape(added_by.first_name) if added_by else "Unknown"
+            bot.send_message(
+                LOGGER_ID,
+                "🟢 <b>AVYRAMUSIC ADDED TO GROUP</b>\n"
+                f"👥 <b>Group:</b> {title}\n"
+                f"🆔 <code>{message.chat.id}</code>\n"
+                f"👤 <b>Added by:</b> {actor}",
+                parse_mode=ParseMode.HTML,
+            )
+        except Exception:
+            log.exception("Could not report new group to LOGGER_ID")
