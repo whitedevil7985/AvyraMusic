@@ -136,7 +136,7 @@ Copy `.env.example` to `.env` and configure the variables:
 | `MONGO_DB_URI`, `DB_NAME` | Optional MongoDB connection and database |
 | `ANANYA_API_URL`, `ANANYA_API_KEY` | Optional Ananya API for MP3 audio and MP4 video downloads; key required to enable it |
 | `MUSIC_API_URL` | Optional direct-stream provider, tried before yt-dlp |
-| `YOUTUBE_COOKIES` | Optional YouTube cookies file path |
+| `YOUTUBE_COOKIES` | Optional YouTube cookies file path for VPS/local deployments |\n| `YOUTUBE_COOKIES_CONTENT` | Optional Netscape-format YouTube cookies content for Heroku Config Vars; keep private and rotate if exposed |
 | `LOG_LEVEL` | Logging verbosity |
 
 ### 🤖 Multiple assistants — simple ENV setup
