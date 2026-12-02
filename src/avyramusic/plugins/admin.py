@@ -87,14 +87,19 @@ def lang_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
         return send_reply(message, "Only group admins can change the language.")
     value = message.command[1].lower() if len(message.command) > 1 else "status"
-    if value in ("en", "english"):
-        set_setting(f"language:{message.chat.id}", "en")
-    elif value in ("hi", "hindi"):
-        set_setting(f"language:{message.chat.id}", "hi")
-    elif value != "status":
-        return send_reply(message, "Usage: /lang en|hi")
-    current = get_setting(f"language:{message.chat.id}", "en")
-    send_reply(message, f"🌐 Group language: <b>{'Hindi' if current == 'hi' else 'English'}</b>", parse_mode="html")
+    aliases = {
+        "english": "en", "hindi": "hi", "bengali": "bn", "bangla": "bn",
+        "urdu": "ur", "spanish": "es", "french": "fr",
+    }
+    supported = {"en", "hi", "bn", "ur", "es", "fr"}
+    language = aliases.get(value, value)
+    if value != "status":
+        if language not in supported:
+            return send_reply(message, "Usage: /lang en|hi|bn|ur|es|fr")
+        set_setting(f"language:{message.chat.id}", language)
+    current = str(get_setting(f"language:{message.chat.id}", "en")).lower()
+    names = {"en": "English", "hi": "Hindi", "bn": "বাংলা", "ur": "اردو", "es": "Español", "fr": "Français"}
+    send_reply(message, f"🌐 Group language: <b>{names.get(current, 'English')}</b>", parse_mode="html")
 
 
 def _resolve_auth_target(message) -> tuple[int, str] | None:
