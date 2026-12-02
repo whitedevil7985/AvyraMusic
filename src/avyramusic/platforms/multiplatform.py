@@ -94,7 +94,14 @@ def _mapping(data: Any) -> dict[str, Any]:
     if isinstance(data, dict):
         nested = data.get("data")
         if isinstance(nested, dict):
-            return {**data, **nested}
+            data = {**data, **nested}
+        result = data.get("result") or data.get("tracks") or data.get("items")
+        if isinstance(result, list):
+            first = next((item for item in result if isinstance(item, dict)), None)
+            if first:
+                return {**data, **first}
+        elif isinstance(result, dict):
+            return {**data, **result}
         return data
     if isinstance(data, list):
         return next((item for item in data if isinstance(item, dict)), {})
@@ -153,6 +160,7 @@ def resolve_track(source: str, requester_id: int, requester_name: str, video: bo
     for endpoint, params in (
         ("/details", {"link": source}),
         ("/api/get", {"url": source}),
+        ("/search", {"q": source, "limit": 1}),
     ):
         try:
             data = _mapping(_request(endpoint, params))
