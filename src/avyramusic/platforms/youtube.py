@@ -48,7 +48,7 @@ def _safe_ananya_error(error: Exception) -> str:
     message = str(error)
     if ANANYA_API_KEY:
         message = message.replace(ANANYA_API_KEY, "[redacted]")
-    return re.sub(r"(?i)([?&]api_key=)[^&\\s]+", r"\\1[redacted]", message)[:300]
+    return message[:300]
 
 YDL_BASE = {
     "format": "bestaudio/best",
