@@ -136,8 +136,18 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
             set_setting(history_key, history[-50:])
         notify_track_started(chat_id, next_track)
         log.info("Autoplay started %s in chat %s", next_track.title, chat_id)
-    except Exception:
+        if status_message is not None:
+            try:
+                status_message.edit_text("🎵 <b>Now Playing</b>\n\n<b>Title:</b> " + html.escape(next_track.title) + "\n<b>Duration:</b> " + (format_timestamp(next_track.duration) if next_track.duration else "LIVE") + "\n<b>Requested by:</b> <b>AvyraMusic Autoplay</b>", parse_mode=ParseMode.HTML)
+            except Exception:
+                log.exception("Could not update autoplay status message in chat %s", chat_id)
+    except Exception as exc:
         log.exception("Autoplay failed for chat %s", chat_id)
+        if status_message is not None:
+            try:
+                status_message.edit_text("⚠️ <b>Autoplay failed:</b> " + html.escape(str(exc)[:250]), parse_mode=ParseMode.HTML)
+            except Exception:
+                log.exception("Could not show autoplay failure in chat %s", chat_id)
         with queues.lock(chat_id):
             current, pending = queues.snapshot(chat_id)
             if current is None and not pending:
