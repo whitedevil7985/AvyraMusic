@@ -110,3 +110,20 @@ def test_play_now_promotes_selected_queue_position():
     current, pending = queues.snapshot(-1005)
     assert current.title == "three"
     assert [item.title for item in pending] == ["one", "two", "four"]
+
+
+def test_play_now_discards_queue_items_before_selected_track():
+    queues = ChatQueue()
+    queues.add(-1006, track("one"))
+    queues.add(-1006, track("two"))
+    queues.add(-1006, track("three"))
+    queues.add(-1006, track("four"))
+    queues.add(-1006, track("five"))
+
+    selected, discarded = queues.promote_at_discarding_previous(-1006, 3)
+
+    assert selected.title == "three"
+    assert [item.title for item in discarded] == ["one", "two"]
+    current, pending = queues.snapshot(-1006)
+    assert current.title == "three"
+    assert [item.title for item in pending] == ["four", "five"]
