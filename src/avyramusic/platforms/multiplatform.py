@@ -67,7 +67,7 @@ def detect_platform(value: str) -> str:
 
 def is_supported_url(value: str) -> bool:
     parsed = urlparse((value or "").strip())
-    return parsed.scheme in ("http", "https") and bool(parsed.netloc) and detect_platform(value) != "generic"
+    return (value.strip().lower().startswith("spotify:") or (parsed.scheme in ("http", "https") and bool(parsed.netloc) and detect_platform(value) != "generic"))
 
 def _params(extra: dict[str, Any] | None = None) -> dict[str, Any]:
     result = dict(extra or {})
@@ -240,6 +240,8 @@ def is_playlist_url(value: str) -> bool:
     value = (value or "").strip()
     if not is_supported_url(value):
         return False
+    if value.lower().startswith("spotify:"):
+        return value.lower().startswith(("spotify:playlist:", "spotify:album:", "spotify:artist:"))
     parsed = urlparse(value)
     query = parse_qs(parsed.query)
     path = parsed.path.lower()
