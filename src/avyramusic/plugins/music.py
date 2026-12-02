@@ -423,13 +423,13 @@ def queue_action_callback(_, query):
     if not user or not is_admin(bot, chat_id, user.id):
         return query.answer("Only group admins can manage the queue.", show_alert=True)
     if query.data == "avym:qrefresh":
-        query.answer("Queue refreshed.")
         message.edit_text(
             _queue_text(chat_id),
             parse_mode="html",
             reply_markup=_queue_keyboard(chat_id),
             link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
+        query.answer("Queue refreshed.")
         return
     _, raw_kind, position_text = query.data.split(":")
     kind = raw_kind[1:]  # qplay -> play, qremove -> remove
@@ -438,13 +438,13 @@ def queue_action_callback(_, query):
         if kind == "remove":
             removed = queues.remove_at(chat_id, position)
             cleanup_track(removed)
-            query.answer("Removed from queue.")
             message.edit_text(
                 _queue_text(chat_id),
                 parse_mode="html",
                 reply_markup=_queue_keyboard(chat_id),
                 link_preview_options=LinkPreviewOptions(is_disabled=True),
             )
+            query.answer("Removed from queue.")
             return
         current, pending = queues.snapshot(chat_id)
         if position < 1 or position > len(pending):
@@ -457,16 +457,19 @@ def queue_action_callback(_, query):
         cleanup_track(current)
         set_setting(f"voteskip_votes:{chat_id}", [])
         notify_track_started(chat_id, selected)
-        query.answer("▶️ Playing selected track now.")
         message.edit_text(
             _track_message(selected, "Started streaming", selected.requester_name),
             parse_mode="html",
             reply_markup=_playing_keyboard(chat_id),
             link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
+        query.answer("▶️ Playing selected track now.")
     except Exception as exc:
         log.exception("Queue action %s failed in %s", query.data, chat_id)
-        query.answer(f"Queue action failed: {str(exc)[:120]}", show_alert=True)
+        try:
+            query.answer(f"Queue action failed: {str(exc)[:120]}", show_alert=True)
+        except Exception:
+            pass
 
 
 @bot.on_message(filters.command("skip") & filters.group)
