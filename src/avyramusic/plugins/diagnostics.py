@@ -67,7 +67,7 @@ def disk_cmd(_, message):
     send_reply(message, "<b>📦 Storage</b>\n" + _disk_report(), parse_mode="html")
 
 
-@bot.on_message(filters.command(["health", "latency"]) & (filters.private | filters.group))
+@bot.on_message(filters.command("health") & (filters.private | filters.group))
 def health_cmd(_, message):
     if not message.from_user or not _owner_or_sudo(message.from_user.id):
         return send_reply(message, "This command is owner/sudo-only.")
