@@ -253,6 +253,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
             players.leave(playback_chat_id(chat_id))
             start_track(chat_id, next_track)
             queues.set_current(chat_id, next_track)
+            set_setting(f"voteskip_votes:{chat_id}", [])
             history.append(recommendation_id)
             set_setting(history_key, history[-50:])
         notify_track_started(chat_id, next_track)
@@ -346,6 +347,7 @@ def handle_stream_end(chat_id: int, status_message=None) -> None:
         if current and (repeat_mode == "track" or legacy_loop):
             try:
                 start_track(chat_id, current)
+                set_setting(f"voteskip_votes:{chat_id}", [])
                 return
             except Exception:
                 log.exception("Track repeat failed in chat %s", chat_id)
@@ -369,6 +371,7 @@ def handle_stream_end(chat_id: int, status_message=None) -> None:
                 return
             try:
                 start_track(chat_id, next_track)
+                set_setting(f"voteskip_votes:{chat_id}", [])
                 notify_track_started(chat_id, next_track)
                 log.info("Auto-playing %s in %s", next_track.title, chat_id)
                 return
