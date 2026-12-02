@@ -541,6 +541,28 @@ def _youtube_mix_recommendations(video_id: str) -> list[dict]:
 def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> tuple[Track, str]:
     """Pick and resolve one unseen YouTube mix recommendation, following FallenAPI's flow."""
     seed_id = _youtube_video_id(current.webpage_url or current.url)
+    if not seed_id and multiplatform.configured():
+        mix_source = current.webpage_url or current.title
+        recommendations = multiplatform.mix(mix_source, limit=20)
+        seen = set(history or [])
+        seen.update({current.title, current.webpage_url, current.url})
+        random.shuffle(recommendations)
+        last_error = None
+        for item in recommendations:
+            source = str(item.get("link") or item.get("url") or item.get("webpage_url") or item.get("title") or "").strip()
+            title = str(item.get("title") or item.get("name") or source or "Autoplay")
+            identity = str(item.get("id") or source or title)
+            if not source or identity in seen or source in seen or title in seen:
+                continue
+            try:
+                track = multiplatform.resolve_track(source, 0, "Autoplay", video=False)
+                if track.duration <= 0 or track.duration > 3600:
+                    continue
+                return replace(track, requester_name="Autoplay"), identity
+            except Exception as exc:
+                last_error = exc
+                log.warning("Multi-platform autoplay candidate failed (%s): %s", identity, type(exc).__name__)
+        raise RuntimeError("No playable multi-platform autoplay recommendation was found: {}".format(last_error or "empty mix"))
     if not seed_id:
         raise ValueError("Current track has no video ID for Ananya recommendations")
 
