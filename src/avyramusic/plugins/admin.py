@@ -46,8 +46,8 @@ def maintenance_cmd(_, message):
 
 @bot.on_message(filters.command("adminmode") & filters.group)
 def adminmode_cmd(_, message):
-    if not message.from_user or message.from_user.id != OWNER_ID:
-        return send_reply(message, "This command is owner-only.")
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can change admin mode.")
     value = message.command[1].lower() if len(message.command) > 1 else "status"
     if value in ("on", "enable"):
         set_setting(f"adminmode:{message.chat.id}", True)
