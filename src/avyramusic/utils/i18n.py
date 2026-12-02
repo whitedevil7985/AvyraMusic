@@ -43,7 +43,7 @@ EXACT = {
     "Usage: /maintenance on|off|status": "Istemaal: /maintenance on|off|status",
     "Usage: /adminmode on|off|status": "Istemaal: /adminmode on|off|status",
     "Usage: /playmode everyone|admin": "Istemaal: /playmode everyone|admin",
-    "Usage: /lang en|hi": "Istemaal: /lang en|hi",
+    "Usage: /lang en|hi|bn|ur|es|fr": "Istemaal: /lang en|hi|bn|ur|es|fr",
     "Usage: /broadcast your message (or reply to any message/media).": "Istemaal: /broadcast apna message (ya kisi message/media par reply karke).",
     "The replied document is not an audio file.": "Reply kiya gaya document audio file nahi hai.",
     "Reply to an audio, voice, or audio document.": "Audio, voice ya audio document par reply karein.",
