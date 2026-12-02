@@ -76,7 +76,7 @@ HELP_PAGES = {
         "• <code>/stats</code> — View bot statistics\n"
         "• <code>/gban</code> / <code>/ungban</code> — Global block/unblock\n"
         "• <code>/gbanlist</code> — List globally blocked users\n"
-        "• <code>/sysinfo</code> / <code>/disk</code> / <code>/health</code> / <code>/latency</code> — Diagnostics"
+        "• <code>/sysinfo</code> / <code>/disk</code> / <code>/health</code> — Diagnostics"
     ),
     "owner": (
         "<b>👑 Owner Commands</b>\n\n"
