@@ -16,6 +16,7 @@ _memory: dict[str, Any] = {
     "auth": set(),
     "settings": {},
     "users": set(),
+    "chats": set(),
 }
 _db = None
 if MONGO_DB_URI:
@@ -107,6 +108,7 @@ def stats() -> dict[str, int]:
     else:
         result["settings"] = len(_memory["settings"])
     result["users"] = len(get_users())
+    result["chats"] = len(get_chats()) if "get_chats" in globals() else len(_memory["chats"])
     return result
 
 
@@ -137,3 +139,31 @@ def get_users() -> list[int]:
     except (PyMongoError, KeyError, TypeError, ValueError):
         log.exception("Could not read registered users")
         return sorted(_memory["users"])
+
+
+def register_chat(chat_id: int) -> None:
+    """Remember groups where the bot is present, for owner broadcasts."""
+    chat_id = int(chat_id)
+    with _lock:
+        if _db is None:
+            _memory["chats"].add(chat_id)
+            return
+        try:
+            _db.chats.update_one(
+                {"chat_id": chat_id},
+                {"$set": {"chat_id": chat_id}},
+                upsert=True,
+            )
+        except PyMongoError:
+            log.exception("Could not register group %s", chat_id)
+            _memory["chats"].add(chat_id)
+
+
+def get_chats() -> list[int]:
+    if _db is None:
+        return sorted(_memory["chats"])
+    try:
+        return [int(item["chat_id"]) for item in _db.chats.find({}, {"chat_id": 1})]
+    except (PyMongoError, KeyError, TypeError, ValueError):
+        log.exception("Could not read registered groups")
+        return sorted(_memory["chats"])
