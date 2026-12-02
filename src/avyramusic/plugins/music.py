@@ -24,10 +24,10 @@ def _can_use_external_streams(chat_id: int, user_id: int) -> bool:
         return False
 
 
-def _duration_text(seconds):
+def _duration_text(seconds, live=False):
     seconds = max(0, int(seconds or 0))
     if not seconds:
-        return "LIVE"
+        return "LIVE" if live else "Unavailable"
     minutes, secs = divmod(seconds, 60)
     hours, minutes = divmod(minutes, 60)
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
@@ -40,7 +40,8 @@ def _track_message(track, heading, requester):
     return (
         f"🎵 <b>{heading}</b>\n\n"
         f"<b>Title:</b> {title}\n\n"
-        f"<b>Duration:</b> {_duration_text(track.duration)} min\n"
+        f"<b>Duration:</b> {_duration_text(track.duration, live=(track.source == 'Direct stream URL'))} min\n"
+        f"<b>Source:</b> {html.escape(track.source or 'Unknown')}\n"
         f"<b>Requested by:</b> <b>{html.escape(requester)}</b>"
     )
 
