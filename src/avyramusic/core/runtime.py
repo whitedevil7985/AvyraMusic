@@ -69,7 +69,7 @@ def is_admin(client: Client, chat_id: int, user_id: int) -> bool:
 
 
 def _invite_assistants_if_needed(chat_id: int) -> int:
-    """Create one-use invite links and let each missing assistant join itself."""
+    """Join missing assistants through a fresh invite and verify their peer cache."""
     bot_account = bot.get_me()
     bot_member = bot.get_chat_member(chat_id, bot_account.id)
     if bot_member.status not in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER):
@@ -80,43 +80,92 @@ def _invite_assistants_if_needed(chat_id: int) -> int:
 
     joined = 0
     for player in players.players:
-        invite = None
+        account = players._submit(players._invoke(player.client, "get_me"))
         try:
-            account = players._submit(players._invoke(player.client, "get_me"))
-            try:
-                member = bot.get_chat_member(chat_id, account.id)
-                if member.status not in (ChatMemberStatus.LEFT, ChatMemberStatus.BANNED):
-                    log.info("Assistant %s is already in chat %s", player.client.name, chat_id)
-                    continue
-                if member.status == ChatMemberStatus.BANNED:
-                    log.warning("Assistant %s is banned in chat %s; cannot auto-join", player.client.name, chat_id)
-                    continue
-            except Exception as check_error:
-                error_text = str(check_error).upper()
-                # The bot may not have this user peer cached yet. In that case,
-                # let the assistant account join through the temporary invite link;
-                # this also teaches its own Pyrogram session about the group peer.
-                if not any(code in error_text for code in (
-                    "USER_NOT_PARTICIPANT",
-                    "PARTICIPANT_ID_INVALID",
-                    "PEER_ID_INVALID",
-                )):
-                    raise
-
-            invite = bot.create_chat_invite_link(chat_id, member_limit=1)
-            players._submit(players._invoke(player.client, "join_chat", invite.invite_link))
-            joined += 1
-            log.info("Assistant %s (%s) joined chat %s using a one-use invite link", player.client.name, account.id, chat_id)
-        except Exception as exc:
-            log.warning("Could not auto-join assistant %s to chat %s: %s", player.client.name, chat_id, exc, exc_info=True)
-        finally:
-            if invite:
+            member = bot.get_chat_member(chat_id, account.id)
+            if member.status == ChatMemberStatus.BANNED:
+                log.warning("Assistant %s is banned in chat %s; cannot auto-join", player.client.name, chat_id)
+                continue
+            if member.status not in (ChatMemberStatus.LEFT,):
+                log.info(
+                    "Assistant %s is already a member of chat %s; refreshing its group peer",
+                    player.client.name,
+                    chat_id,
+                )
+                # A bot-side membership result does not populate the assistant's
+                # separate Pyrogram peer database. Try resolving it directly.
                 try:
-                    bot.revoke_chat_invite_link(chat_id, invite.invite_link)
+                    players._submit(players._invoke(player.client, "get_chat", chat_id))
+                    continue
                 except Exception:
-                    log.debug("Could not revoke temporary assistant invite link in chat %s", chat_id, exc_info=True)
-    return joined
+                    log.warning(
+                        "Assistant %s is a member but cannot resolve chat %s; refreshing invite access",
+                        player.client.name,
+                        chat_id,
+                    )
+        except Exception as check_error:
+            error_text = str(check_error).upper()
+            if not any(code in error_text for code in (
+                "USER_NOT_PARTICIPANT",
+                "PARTICIPANT_ID_INVALID",
+                "PEER_ID_INVALID",
+            )):
+                raise
 
+        # Some Telegram responses invalidate a one-use link before the
+        # assistant imports it. Generate a new link and retry rather than
+        # reusing the failed hash.
+        last_join_error = None
+        for attempt in range(1, 4):
+            invite = None
+            try:
+                invite = bot.create_chat_invite_link(chat_id, member_limit=1)
+                players._submit(players._invoke(player.client, "join_chat", invite.invite_link))
+                # Joining returns the group peer to this account; explicitly
+                # resolve it before PyTgCalls attempts channels.GetChannels.
+                players._submit(players._invoke(player.client, "get_chat", chat_id))
+                joined += 1
+                log.info(
+                    "Assistant %s (%s) joined/resolved chat %s (attempt %s)",
+                    player.client.name,
+                    account.id,
+                    chat_id,
+                    attempt,
+                )
+                last_join_error = None
+                break
+            except Exception as join_error:
+                last_join_error = join_error
+                error_text = str(join_error).upper()
+                if "INVITE_HASH_EXPIRED" in error_text and attempt < 3:
+                    log.warning(
+                        "Telegram expired the temporary invite for %s in chat %s; creating a fresh link (%s/3)",
+                        player.client.name,
+                        chat_id,
+                        attempt + 1,
+                    )
+                    continue
+                break
+            finally:
+                if invite:
+                    try:
+                        bot.revoke_chat_invite_link(chat_id, invite.invite_link)
+                    except Exception:
+                        log.debug(
+                            "Could not revoke temporary assistant invite link in chat %s",
+                            chat_id,
+                            exc_info=True,
+                        )
+
+        if last_join_error is not None:
+            log.warning(
+                "Could not auto-join/resolve assistant %s in chat %s after invite attempts: %s",
+                player.client.name,
+                chat_id,
+                last_join_error,
+                exc_info=True,
+            )
+    return joined
 
 def start_track(chat_id: int, track: Track) -> None:
     try:
