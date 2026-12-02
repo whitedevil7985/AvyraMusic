@@ -1,8 +1,11 @@
 """Track search, playback requests and queue editing commands."""
 from ._common import *
 from ..core.runtime import notify_track_started, handle_stream_end
+from ..platforms import multiplatform
+from ..platforms.youtube import resolve_playlist_tracks
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LinkPreviewOptions
 from pyrogram.enums import ParseMode
+from urllib.parse import urlparse
 
 
 def _duration_text(seconds):
@@ -197,6 +200,46 @@ def play_cmd(_, message):
     try:
         requester_name = message.from_user.first_name or "Listener"
         command = command_name
+        if query and urlparse(query).scheme in ("http", "https") and multiplatform.is_playlist_url(query):
+            playlist = resolve_playlist_tracks(
+                query, message.from_user.id, requester_name, limit=15
+            )
+            chat_id = message.chat.id
+            with queues.lock(chat_id):
+                current, pending = queues.snapshot(chat_id)
+                force = command_name in ("fplay", "fvplay")
+                if current is None or force:
+                    first, rest = playlist[0], playlist[1:]
+                    try:
+                        start_track(chat_id, first)
+                    except Exception:
+                        for item in playlist:
+                            cleanup_track(item)
+                        raise
+                    if force:
+                        queues.clear(chat_id)
+                        cleanup_track(current)
+                        for item in pending:
+                            cleanup_track(item)
+                    queues.set_current(chat_id, first)
+                    for item in rest:
+                        queues.add(chat_id, item)
+                    set_setting(f"autoplay:{chat_id}", False)
+                    set_setting(f"autoplay_history:{chat_id}", [])
+                    notify_track_started(chat_id, first, message.chat.title)
+                    _edit_track_status(
+                        message, status, first, "Playlist started",
+                        requester_name, _playing_keyboard(chat_id),
+                    )
+                else:
+                    for item in playlist:
+                        queues.add(chat_id, item)
+                    edit_status(
+                        message, status,
+                        f"📂 Added <b>{len(playlist)}</b> playlist tracks to the queue.",
+                        parse_mode="html",
+                    )
+            return
         if not query and replied:
             track = resolve_telegram_audio(bot, replied, message.from_user.id, requester_name)
         elif command in ("vplay", "fvplay"):
@@ -326,3 +369,28 @@ def clear_queue_cmd(_, message):
     for track in pending:
         cleanup_track(track)
     send_reply(message, f"🧹 Cleared {count} pending track(s). Current playback continues.")
+
+
+@bot.on_message(filters.command(["lyrics", "lyric"]) & filters.group)
+def lyrics_cmd(_, message):
+    query = " ".join(message.command[1:]).strip()
+    if not query:
+        current = queues.current(message.chat.id)
+        if not current:
+            return send_reply(message, "Usage: /lyrics song name (or play a song first).")
+        query = current.title
+    try:
+        data = multiplatform.lyrics(query)
+        text_value = data.get("lyrics") or data.get("text") or data.get("plain_lyrics") or data.get("synced_lyrics")
+        if isinstance(text_value, dict):
+            text_value = text_value.get("lyrics") or text_value.get("text")
+        if not isinstance(text_value, str) or not text_value.strip():
+            return send_reply(message, "No lyrics were found for that track.")
+        title = data.get("title") or query
+        body = f"<b>🎤 {html.escape(str(title))}</b>\n\n{html.escape(text_value.strip())}"
+        if len(body) > 3900:
+            body = body[:3850].rsplit("\n", 1)[0] + "\n…"
+        send_reply(message, body, parse_mode="html", link_preview_options=LinkPreviewOptions(is_disabled=True))
+    except Exception as exc:
+        log.warning("Lyrics request failed: %s", exc)
+        send_reply(message, f"Lyrics unavailable: <code>{html.escape(str(exc)[:180])}</code>", parse_mode="html")
