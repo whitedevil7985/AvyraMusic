@@ -154,7 +154,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
                     "🎵 <b>Started streaming</b>\n\n"
                     f"<b>Title:</b> {title}\n\n"
                     f"<b>Duration:</b> {duration} min\n"
-                    "<b>Requested by:</b> <b>AvyraMusic Autoplay</b>",
+                    "<b>Requested by:</b> <b>Autoplay</b>",
                     parse_mode=ParseMode.HTML,
                     reply_markup=keyboard,
                     link_preview_options=LinkPreviewOptions(is_disabled=True),
