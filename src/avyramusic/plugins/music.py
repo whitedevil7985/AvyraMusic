@@ -255,6 +255,11 @@ def play_cmd(_, message):
             return
         if not query and replied:
             track = resolve_telegram_audio(bot, replied, message.from_user.id, requester_name)
+        elif query and is_direct_stream_url(query):
+            track = resolve_direct_stream(
+                query, message.from_user.id, requester_name,
+                video=command in ("vplay", "fvplay"),
+            )
         elif command in ("vplay", "fvplay"):
             track = resolve_video_track(query, message.from_user.id, requester_name)
         else:
