@@ -196,7 +196,23 @@ def start_track(chat_id: int, track: Track) -> None:
         else:
             log.warning("No assistant joined voice chat %s; retrying playback once to capture the actual Telegram error", voice_chat_id)
         players.play(voice_chat_id, track)
-    
+
+    seconds = max(0, int(track.duration or 0))
+    if seconds:
+        minutes, secs = divmod(seconds, 60)
+        hours, minutes = divmod(minutes, 60)
+        duration = f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+    else:
+        duration = "LIVE" if track.source == "Direct stream URL" else "Unavailable"
+    log.info(
+        "🎵 TRACK STARTED | title=%r | duration=%s | provider=%s | chat_id=%s | type=%s",
+        track.title,
+        duration,
+        track.source or "Unknown",
+        chat_id,
+        "VIDEO" if track.is_video else "AUDIO",
+    )
+
 
 def notify_track_started(chat_id: int, track: Track, chat_title: str | None = None) -> None:
     """Send a best-effort playback event to the configured Telegram logger."""
