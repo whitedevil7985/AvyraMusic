@@ -67,7 +67,7 @@ def disk_cmd(_, message):
     send_reply(message, "<b>📦 Storage</b>\n" + _disk_report(), parse_mode="html")
 
 
-@bot.on_message(filters.command(["health", "speedtest"]) & (filters.private | filters.group))
+@bot.on_message(filters.command(["health", "latency"]) & (filters.private | filters.group))
 def health_cmd(_, message):
     if not message.from_user or not _owner_or_sudo(message.from_user.id):
         return send_reply(message, "This command is owner/sudo-only.")
@@ -86,7 +86,7 @@ def health_cmd(_, message):
         providers.append(f"{label}: <i>configured</i> ({html.escape(base_url)})")
     send_reply(
         message,
-        "<b>🩺 AvyraMusic Health Check</b>\n"
+        "<b>🩺 AvyraMusic Health & API Latency Check</b>\n"
         f"Telegram API: <b>{telegram}</b>\n"
         + "\n".join(providers),
         parse_mode="html",
