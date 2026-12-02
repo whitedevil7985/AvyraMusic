@@ -42,9 +42,9 @@ def _playing_keyboard(chat_id):
     ])
 
 
-def _queued_keyboard():
+def _queued_keyboard(position):
     return InlineKeyboardMarkup([[
-        InlineKeyboardButton("Play Now", callback_data="avym:playnow"),
+        InlineKeyboardButton("Play Now", callback_data=f"avym:playnow:{position}"),
         InlineKeyboardButton("Close", callback_data="avym:close"),
     ]])
 
@@ -60,7 +60,7 @@ def _edit_track_status(message, status, track, heading, requester, keyboard):
     )
 
 
-@bot.on_callback_query(filters.regex("^avym:(skip|stop|pause|resume|queue|close|autoplay|playnow)$"))
+@bot.on_callback_query(filters.regex("^avym:(skip|stop|pause|resume|queue|close|autoplay|playnow(?::[1-9][0-9]*)?)$"))
 def track_control_callback(_, query):
     action = query.data.split(":", 1)[1]
     msg = query.message
@@ -140,13 +140,15 @@ def track_control_callback(_, query):
             query.answer(f"Autoplay {'enabled' if enabled else 'disabled'}.")
             msg.edit_reply_markup(_playing_keyboard(chat_id))
             return
-        if action == "playnow":
-            next_track = queues.peek_next(chat_id)
-            if next_track is None:
-                return query.answer("There is no queued track.", show_alert=True)
-            current = queues.current(chat_id)
+        if action.startswith("playnow"):
+            parts = action.split(":", 1)
+            position = int(parts[1]) if len(parts) == 2 else 1
+            current, pending = queues.snapshot(chat_id)
+            if position < 1 or position > len(pending):
+                return query.answer("This queue position is no longer available. Refresh the queue.", show_alert=True)
+            next_track = pending[position - 1]
             start_track(chat_id, next_track)
-            queues.promote_next(chat_id)
+            queues.promote_at(chat_id, position)
             notify_track_started(chat_id, next_track)
             cleanup_track(current)
             # Match /play: create a fresh Now Playing message with the full
@@ -232,7 +234,7 @@ def play_cmd(_, message):
                 _edit_track_status(
                     message, status, track, f"Added to queue: {position}",
                     message.from_user.first_name if message.from_user else "Unknown",
-                    _queued_keyboard(),
+                    _queued_keyboard(position),
                 )
     except Exception as exc:
         cleanup_track(track)
