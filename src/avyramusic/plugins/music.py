@@ -51,7 +51,7 @@ def _playing_keyboard(chat_id):
     rows = [
         [
             InlineKeyboardButton("⏭ Skip", callback_data="avym:skip", style=ButtonStyle.PRIMARY),
-            InlineKeyboardButton("⏹ Stop", callback_data="avym:stop", style=ButtonStyle.DANGER),
+            InlineKeyboardButton("⏹ Stop", callback_data="avym:stop", style=ButtonStyle.SUCCESS),
             InlineKeyboardButton("▶️ Resume" if get_setting(f"paused:{chat_id}", False) else "⏸ Pause", callback_data="avym:resume" if get_setting(f"paused:{chat_id}", False) else "avym:pause", style=ButtonStyle.SUCCESS if get_setting(f"paused:{chat_id}", False) else ButtonStyle.PRIMARY),
         ],
         [
