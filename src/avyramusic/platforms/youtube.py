@@ -62,43 +62,46 @@ def _provider_track(query: str, requester_id: int, requester_name: str) -> Track
 
 
 
-def _ananya_api_results(endpoint: str, params: dict) -> list[dict]:
-    if not ANANYA_API_KEY:
-        raise RuntimeError("ANANYA_API_KEY is required for Ananya-only playback")
-    response = requests.get(
-        ANANYA_API_URL + endpoint,
-        params=params,
-        headers={"X-API-Key": ANANYA_API_KEY},
-        timeout=(5, 20),
+def _resolve_ananya_track(query: str, requester_id: int, requester_name: str, video: bool = False) -> Track:
+    """Find metadata, then use Ananya's documented /download endpoint for media."""
+    video_id = _youtube_video_id(query)
+    if video_id:
+        webpage_url = "https://www.youtube.com/watch?v=" + video_id
+        title = query
+        duration = 0
+        try:
+            response = requests.get(
+                "https://www.youtube.com/oembed",
+                params={"url": webpage_url, "format": "json"},
+                timeout=(4, 8),
+            )
+            response.raise_for_status()
+            metadata = response.json()
+            title = str(metadata.get("title") or title)
+        except (requests.RequestException, ValueError, TypeError):
+            pass
+        result = {"id": video_id, "title": title, "duration": duration, "webpage_url": webpage_url}
+    else:
+        result = _search_youtube_video(query)
+        if not result:
+            raise RuntimeError("No matching YouTube track was found")
+    track = _download_ananya_track(
+        result["id"], result["webpage_url"], result["title"], result.get("duration", 0),
+        requester_id, requester_name, video=video,
     )
-    response.raise_for_status()
-    data = response.json()
-    results = data.get("results", []) if isinstance(data, dict) else []
-    if not isinstance(results, list):
-        raise ValueError(f"Ananya {endpoint} returned an invalid results field")
-    return [item for item in results if isinstance(item, dict)]
+    if track is None:
+        raise RuntimeError("Ananya /download could not provide this media")
+    return track
 
 
-def _ananya_pick_track(query: str) -> dict:
-    is_youtube_url = bool(_youtube_video_id(query))
-    endpoint = "/api/get_url" if is_youtube_url else "/api/search"
-    params = {"url": query} if is_youtube_url else {"query": query, "limit": "5"}
-    results = _ananya_api_results(endpoint, params)
-    if not results:
-        raise RuntimeError("Ananya API returned no matching tracks")
-    item = results[0]
-    video_url = str(item.get("url") or item.get("link") or query)
-    video_id = str(item.get("id") or _youtube_video_id(video_url) or "")
-    if not video_id and is_youtube_url:
-        video_id = _youtube_video_id(query) or ""
-    if not video_id:
-        raise RuntimeError("Ananya API result did not include a downloadable track ID")
-    return {
-        "id": video_id,
-        "title": str(item.get("title") or query),
-        "duration": int(item.get("duration") or 0),
-        "url": video_url if video_url.startswith("http") else query,
-    }
+def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
+    """Resolve metadata, then download audio using Ananya's /download API."""
+    return _resolve_ananya_track(query, requester_id, requester_name)
+
+
+def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
+    """Resolve metadata, then download video using Ananya's /download API."""
+    return _resolve_ananya_track(query, requester_id, requester_name, video=True)
 
 
 def _download_ananya_track(video_id, query, title, duration, requester_id, requester_name, video=False):
@@ -507,21 +510,10 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
     if not seed_id:
         raise ValueError("Current track has no video ID for Ananya recommendations")
 
-    # Use Ananya's own recommendation endpoint; do not contact YouTube directly.
-    recommendations = _ananya_api_results(
-        "/api/recommendations",
-        {"url": current.webpage_url or ("https://www.youtube.com/watch?v=" + seed_id)},
-    )
-    recommendations = [
-        {
-            "id": str(item.get("id") or _youtube_video_id(str(item.get("url") or "")) or ""),
-            "title": str(item.get("title") or ""),
-            "duration": int(item.get("duration") or 0),
-            "url": str(item.get("url") or item.get("link") or ""),
-        }
-        for item in recommendations
-    ]
-    recommendations = [item for item in recommendations if item["id"] and item["title"] and item["url"]]
+    # Ananya's public bot source exposes /download only, not a search or
+    # recommendations route. Discover recommendations with the existing
+    # YouTube mix resolver, then download every selected track via Ananya.
+    recommendations = _youtube_mix_recommendations(seed_id)
     seen = set(history or [])
     seen.update({seed_id, current.webpage_url, current.url})
     candidates = [
