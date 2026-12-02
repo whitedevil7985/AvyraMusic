@@ -148,7 +148,9 @@ def track_control_callback(_, query):
                 return query.answer("This queue position is no longer available. Refresh the queue.", show_alert=True)
             next_track = pending[position - 1]
             start_track(chat_id, next_track)
-            queues.promote_at(chat_id, position)
+            next_track, discarded_tracks = queues.promote_at_discarding_previous(chat_id, position)
+            for discarded in discarded_tracks:
+                cleanup_track(discarded)
             notify_track_started(chat_id, next_track)
             cleanup_track(current)
             # Match /play: create a fresh Now Playing message with the full
