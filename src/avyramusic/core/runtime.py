@@ -328,8 +328,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
                 chat_id,
                 "🎵 <b>Started streaming</b>\n\n"
                 f"<b>Title:</b> {title}\n\n"
-                f"<b>Duration:</b> {duration} min\n"
-                f"<b>Source:</b> {html.escape(next_track.source or 'Unknown')}\n"
+                f"<b>Duration:</b> {duration}\n"
                 "<b>Requested by:</b> <b>Autoplay</b>",
                 parse_mode=ParseMode.HTML,
                 reply_markup=keyboard,
