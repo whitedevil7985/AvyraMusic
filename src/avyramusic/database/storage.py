@@ -101,7 +101,7 @@ def set_setting(key: str, value: Any) -> None:
 
 
 def stats() -> dict[str, int]:
-    result = {"sudo": len(_ids("sudo")), "auth": len(_ids("auth"))}
+    result = {"sudo": len(_ids("sudo")), "auth": len(_ids("auth")), "banned": len(get_banned_users()) if "get_banned_users" in globals() else len(_memory["banned"])}
     if _db is not None:
         try:
             result["settings"] = _db.settings.count_documents({})
