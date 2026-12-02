@@ -3,6 +3,17 @@ from ._common import *
 from pyrogram.enums import ChatType, ChatMemberStatus
 from ..database.storage import add_chat_auth, remove_chat_auth, get_chat_auth
 
+def _is_real_group_admin(message) -> bool:
+    if not message.from_user:
+        return False
+    if message.from_user.id == OWNER_ID or has_access("sudo", message.from_user.id):
+        return True
+    try:
+        member = bot.get_chat_member(message.chat.id, message.from_user.id)
+        return member.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER)
+    except Exception:
+        return False
+
 def _target_user(message) -> int | None:
     if message.reply_to_message and message.reply_to_message.from_user:
         return message.reply_to_message.from_user.id
@@ -48,7 +59,7 @@ def maintenance_cmd(_, message):
 
 @bot.on_message(filters.command("adminmode") & filters.group)
 def adminmode_cmd(_, message):
-    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+    if not _is_real_group_admin(message):
         return send_reply(message, "Only group admins can change admin mode.")
     value = message.command[1].lower() if len(message.command) > 1 else "status"
     if value in ("on", "enable"):
