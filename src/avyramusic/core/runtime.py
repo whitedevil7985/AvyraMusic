@@ -139,21 +139,35 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
         log.info("Autoplay started %s in chat %s", next_track.title, chat_id)
         if status_message is not None:
             try:
+                # Keep autoplay's edited message identical to the /play card.
                 title = html.escape(next_track.title)
                 if next_track.webpage_url:
-                    title = '<a href="' + html.escape(next_track.webpage_url, quote=True) + '">' + title + '</a>'
-                duration = format_timestamp(next_track.duration) if next_track.duration else "LIVE"
+                    title = f'<a href="{html.escape(next_track.webpage_url, quote=True)}">{title}</a>'
+                seconds = max(0, int(next_track.duration or 0))
+                if seconds:
+                    minutes, secs = divmod(seconds, 60)
+                    hours, minutes = divmod(minutes, 60)
+                    duration = f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+                else:
+                    duration = "LIVE"
                 autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
                 paused = bool(get_setting(f"paused:{chat_id}", False))
                 keyboard = InlineKeyboardMarkup([
-                    [InlineKeyboardButton("⏭", callback_data="avym:skip"), InlineKeyboardButton("⏹", callback_data="avym:stop"), InlineKeyboardButton("▶️" if paused else "⏸", callback_data="avym:resume" if paused else "avym:pause")],
-                    [InlineKeyboardButton("➕", callback_data="avym:queue"), InlineKeyboardButton("Close", callback_data="avym:close")],
-                    [InlineKeyboardButton("🔴 AUTOPLAY: ON" if autoplay else "🔴 AUTOPLAY: OFF", callback_data="avym:autoplay")],
+                    [
+                        InlineKeyboardButton("⏭", callback_data="avym:skip"),
+                        InlineKeyboardButton("⏹", callback_data="avym:stop"),
+                        InlineKeyboardButton("▶️" if paused else "⏸", callback_data="avym:resume" if paused else "avym:pause"),
+                    ],
+                    [
+                        InlineKeyboardButton("➕", callback_data="avym:queue"),
+                        InlineKeyboardButton("Close", callback_data="avym:close"),
+                    ],
+                    [InlineKeyboardButton(f"🔴 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay")],
                 ])
                 status_message.edit_text(
-                    "🎵 <b>Started streaming</b>\n\n"
-                    f"<b>Title:</b> {title}\n\n"
-                    f"<b>Duration:</b> {duration} min\n"
+                    "🎵 <b>Started streaming</b>\\n\\n"
+                    f"<b>Title:</b> {title}\\n\\n"
+                    f"<b>Duration:</b> {duration} min\\n"
                     "<b>Requested by:</b> <b>Autoplay</b>",
                     parse_mode=ParseMode.HTML,
                     reply_markup=keyboard,
