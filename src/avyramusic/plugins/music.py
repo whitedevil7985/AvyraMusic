@@ -149,13 +149,22 @@ def track_control_callback(_, query):
             queues.promote_next(chat_id)
             notify_track_started(chat_id, next_track)
             cleanup_track(current)
-            query.answer("Playing now.")
-            msg.edit_text(
+            # Match /play: create a fresh Now Playing message with the full
+            # track card and playback controls, rather than editing the
+            # old queued-track notification.
+            bot.send_message(
+                chat_id,
                 _track_message(next_track, "Started streaming", next_track.requester_name),
-                parse_mode="html",
+                parse_mode=ParseMode.HTML,
                 reply_markup=_playing_keyboard(chat_id),
                 link_preview_options=LinkPreviewOptions(is_disabled=True),
             )
+            try:
+                msg.delete()
+            except Exception:
+                log.debug("Could not remove queued-track message after Play Now")
+            query.answer("▶️ Playing now.")
+            return
     except Exception as exc:
         log.exception("Playback button action failed: %s", action)
         query.answer(f"Action failed: {str(exc)[:150]}", show_alert=True)
