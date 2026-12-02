@@ -211,6 +211,11 @@ def play_cmd(_, message):
                         cleanup_track(current)
                         for queued in pending:
                             cleanup_track(queued)
+                    # A fresh playback session must never inherit a previous
+                    # session's autoplay preference. Users can enable it manually
+                    # from the Now Playing controls after the first track starts.
+                    if current is None:
+                        set_setting(f"autoplay:{chat_id}", False)
                     queues.set_current(chat_id, track)
                     set_setting(f"autoplay_history:{chat_id}", [])
                     notify_track_started(chat_id, track, message.chat.title)
