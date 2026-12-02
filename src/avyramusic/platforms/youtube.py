@@ -670,6 +670,70 @@ def _youtube_mix_recommendations(video_id: str) -> list[dict]:
     raise RuntimeError(last_error or "YouTube returned no autoplay recommendations")
 
 
+def _download_ytdlp_autoplay(item: dict, identity: str) -> Track | None:
+    """Last-resort local download for autoplay when configured media APIs are down."""
+    source = str(item.get("url") or item.get("webpage_url") or "").strip()
+    video_id = str(item.get("id") or identity or "").strip()
+    if not source or not video_id:
+        return None
+
+    _ANANYA_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    lock_key = "yt-dlp-" + video_id
+    with _ananya_cache_lock(lock_key):
+        # Reuse an earlier yt-dlp fallback regardless of its media container.
+        for candidate in _ANANYA_CACHE_DIR.glob(video_id + ".*"):
+            if candidate.is_file() and not candidate.name.endswith(".part") and candidate.stat().st_size > 0:
+                os.utime(candidate, None)
+                return Track(
+                    title=str(item.get("title") or "Autoplay"),
+                    url=str(candidate),
+                    duration=int(item.get("duration") or 0),
+                    requester_id=0,
+                    requester_name="Autoplay",
+                    webpage_url=source,
+                )
+
+        options = dict(YDL_BASE)
+        options.update({
+            "format": "bestaudio/best",
+            "outtmpl": str(_ANANYA_CACHE_DIR / (video_id + ".%(ext)s")),
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "overwrites": False,
+            "continuedl": True,
+        })
+        try:
+            with YoutubeDL(options) as ydl:
+                info = ydl.extract_info(source, download=True)
+                filename = (
+                    (info.get("requested_downloads") or [{}])[0].get("filepath")
+                    or info.get("filepath")
+                    or ydl.prepare_filename(info)
+                )
+            path = Path(filename)
+            if not path.is_file() or path.stat().st_size <= 0:
+                matches = [
+                    p for p in _ANANYA_CACHE_DIR.glob(video_id + ".*")
+                    if p.is_file() and not p.name.endswith(".part") and p.stat().st_size > 0
+                ]
+                path = matches[0] if matches else path
+            if not path.is_file() or path.stat().st_size <= 0:
+                raise RuntimeError("yt-dlp did not produce a playable media file")
+            log.info("Autoplay downloaded via yt-dlp fallback: %s", video_id)
+            return Track(
+                title=str(item.get("title") or info.get("title") or "Autoplay"),
+                url=str(path),
+                duration=int(item.get("duration") or info.get("duration") or 0),
+                requester_id=0,
+                requester_name="Autoplay",
+                webpage_url=source,
+            )
+        except Exception as exc:
+            log.warning("yt-dlp autoplay fallback failed for %s (%s)", video_id, type(exc).__name__)
+            return None
+
+
 def _resolve_autoplay_fallback(item: dict, identity: str) -> Track | None:
     """Resolve a YouTube recommendation through configured providers when Ananya is down."""
     source = str(item.get("url") or item.get("webpage_url") or "").strip()
@@ -702,7 +766,10 @@ def _resolve_autoplay_fallback(item: dict, identity: str) -> Track | None:
                 webpage_url=source or track.webpage_url,
                 requester_name="Autoplay",
             )
-    return None
+
+    # No API fallback configured or both APIs unavailable: use yt-dlp, which
+    # is already a project dependency, and cache the downloaded media locally.
+    return _download_ytdlp_autoplay(item, identity)
 
 
 def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> tuple[Track, str]:
