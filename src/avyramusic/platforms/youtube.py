@@ -251,6 +251,12 @@ def resolve_playlist_tracks(
 
 def _download_ananya_track(video_id, query, title, duration, requester_id, requester_name, video=False):
     """Download through Ananya once, then reuse a stable local file by video ID."""
+    duration = max(0, int(duration or 0))
+    if duration <= 0:
+        # Search renderers and some provider responses omit lengthSeconds.
+        # Resolve it from the canonical YouTube page before building the Track.
+        _, metadata_duration = _youtube_metadata(query)
+        duration = metadata_duration or 0
     if not video_id:
         return None
 
