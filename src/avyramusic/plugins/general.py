@@ -7,7 +7,7 @@ from pyrogram.enums import ParseMode
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto
 from ._common import *
 from .. import __version__
-from ..config import START_IMAGE, LOGGER_ID
+from ..config import START_IMAGE, LOGGER_ID, UPDATES_CHANNEL, SUPPORT_GROUP
 from ..database.storage import register_chat
 
 START_TEXT = (
@@ -103,8 +103,8 @@ def _help_keyboard(page=None):
             ],
             [InlineKeyboardButton("⬅️ Back to Welcome", callback_data="avyra_home")],
             [
-                InlineKeyboardButton("📢 Updates", url="https://t.me/AvyraUpdates"),
-                InlineKeyboardButton("💬 Support", url="https://t.me/AvyraNetwork"),
+                InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL),
+                InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP),
             ],
         ]
     return InlineKeyboardMarkup(rows)
@@ -114,8 +114,8 @@ def _start_keyboard(username):
         [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true")],
         [InlineKeyboardButton("❓ Help & Commands", callback_data="avyra_help")],
         [
-            InlineKeyboardButton("📢 Updates", url="https://t.me/AvyraUpdates"),
-            InlineKeyboardButton("💬 Support", url="https://t.me/AvyraNetwork"),
+            InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL),
+            InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP),
         ],
         [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
     ])
@@ -182,8 +182,13 @@ def start_group_cmd(_, message):
     register_chat(message.chat.id)
     send_reply(
         message,
-        "🎵 <b>AvyraMusic is ready!</b>\nUse <code>/play song name</code> to start music.\nUse <code>/help</code> to see all commands.",
+        "<b>I stream music in your Telegram voice &amp; video chats from YouTube, Spotify, SoundCloud, Apple Music and more — with queue, loop, shuffle, seek and speed control.</b>\n\n"
+        "<blockquote>💗 <i>Try a command... if you think you can handle me 😉</i> 💗</blockquote>",
         parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup([[
+            InlineKeyboardButton("Updates Channel ↗", url=UPDATES_CHANNEL),
+            InlineKeyboardButton("Support Group ↗", url=SUPPORT_GROUP),
+        ]]),
     )
 
 
