@@ -138,24 +138,47 @@ def _duration_seconds(value: Any) -> int:
 
 
 def _youtube_duration(source: str) -> int:
-    """Recover missing duration from YouTube metadata without downloading media."""
-    if detect_platform(source) != "youtube":
+    """Recover duration from a YouTube URL or a plain song search without downloading media."""
+    source = str(source or "").strip()
+    if not source:
         return 0
+    is_youtube_url = detect_platform(source) == "youtube"
+    # A plain /play song query is not a URL. Search YouTube for the matching
+    # result so the Multi-platform API's missing duration cannot become zero.
+    target = source if is_youtube_url else f"ytsearch1:{source}"
     options = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
         "extract_flat": False,
-        "socket_timeout": 8,
+        "socket_timeout": 12,
         "noplaylist": True,
     }
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
-            info = ydl.extract_info(source, download=False)
+            info = ydl.extract_info(target, download=False)
         if isinstance(info, dict):
-            return _duration_seconds(info.get("duration"))
+            entries = info.get("entries")
+            if isinstance(entries, list):
+                info = next((entry for entry in entries if isinstance(entry, dict)), {})
+            if isinstance(info, dict):
+                duration = _duration_seconds(
+                    info.get("duration") or info.get("duration_string")
+                    or info.get("lengthSeconds") or info.get("length")
+                )
+                if duration > 0:
+                    log.info(
+                        "Recovered track duration from YouTube metadata: %ss (search=%s)",
+                        duration,
+                        not is_youtube_url,
+                    )
+                    return duration
     except Exception as exc:
-        log.warning("Could not fetch YouTube duration metadata (%s)", type(exc).__name__)
+        log.warning(
+            "Could not fetch YouTube duration metadata for %r (%s)",
+            source[:100],
+            type(exc).__name__,
+        )
     return 0
 
 def _same_provider_origin(candidate: str) -> bool:
@@ -240,10 +263,16 @@ def resolve_track(source: str, requester_id: int, requester_name: str, video: bo
     title = str(data.get("title") or data.get("name") or platform.replace("_", " ").title())
     duration = _duration_seconds(
         data.get("duration_seconds") or data.get("duration") or data.get("duration_string")
+        or data.get("lengthSeconds") or data.get("length")
     )
-    if duration <= 0 and platform == "youtube":
-        duration = _youtube_duration(str(data.get("webpage_url") or data.get("link") or source))
-    webpage = str(data.get("webpage_url") or data.get("link") or source)
+    if duration <= 0 and platform in ("youtube", "generic"):
+        metadata_source = (
+            data.get("webpage_url") or data.get("link")
+            or data.get("youtube_url") or data.get("video_url")
+            or source
+        )
+        duration = _youtube_duration(str(metadata_source))
+    webpage = str(data.get("webpage_url") or data.get("link") or data.get("youtube_url") or data.get("video_url") or source)
     raw_media = data.get("stream_url") or data.get("download_url") or data.get("direct_url")
     if not raw_media and isinstance(data.get("formats"), list):
         for item in data["formats"]:
