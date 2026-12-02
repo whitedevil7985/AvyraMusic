@@ -127,3 +127,19 @@ def test_play_now_discards_queue_items_before_selected_track():
     current, pending = queues.snapshot(-1006)
     assert current.title == "three"
     assert [item.title for item in pending] == ["four", "five"]
+
+
+def test_shuffle_only_changes_pending_tracks_and_keeps_current():
+    queues = ChatQueue()
+    queues.add(-1010, track("current"))
+    queues.add(-1010, track("one"))
+    queues.add(-1010, track("two"))
+    queues.add(-1010, track("three"))
+    current = queues.start_next(-1010)
+    before = {item.title for item in queues.snapshot(-1010)[1]}
+
+    assert queues.shuffle_pending(-1010) == 3
+    after_current, pending = queues.snapshot(-1010)
+    assert after_current.title == current.title
+    assert {item.title for item in pending} == before
+    assert len(pending) == 3
