@@ -59,7 +59,7 @@ HELP_PAGES = {
         "• <code>/adminmode</code> — Set who can use music commands\n"
         "• <code>/playmode</code> — Change playback mode\n"
         "• <code>/lang</code> — Change language (en/hi/bn/ur/es/fr)\n"
-        "• <code>/settings</code> — Open interactive group settings\n        "• <code>/voteskip</code> — Configure member vote-skip\n"
+        "• <code>/settings</code> — Open interactive group settings\n"
         "• <code>/voteskip</code> — Configure member vote-skip\n"
         "• <code>/channelplay</code> — Configure linked-channel playback\n"
         "• <code>/auth</code> / <code>/unauth</code> — Manage authorized users\n"
