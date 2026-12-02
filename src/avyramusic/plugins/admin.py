@@ -1,5 +1,6 @@
 """Owner and group administration/settings commands."""
 from ._common import *
+from pyrogram.enums import ChatType, ChatMemberStatus
 from ..database.storage import add_chat_auth, remove_chat_auth, get_chat_auth
 
 def _target_user(message) -> int | None:
@@ -147,3 +148,59 @@ def group_auth_list_cmd(_, message):
         except Exception:
             lines.append("{}. <code>{}</code>".format(index, user_id))
     send_reply(message, "\\n".join(lines), parse_mode="html")
+
+
+@bot.on_message(filters.command("channelplay") & filters.group)
+def channelplay_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can configure channel play.")
+    value = message.command[1].strip() if len(message.command) > 1 else ""
+    if not value:
+        current = playback_chat_id(message.chat.id)
+        state = "disabled" if current == message.chat.id else "enabled: {}".format(current)
+        return send_reply(message, "Usage: /channelplay linked|@channel|disable\\nCurrent: {}".format(state))
+    if value.lower() in ("off", "disable", "none"):
+        if queues.current(message.chat.id):
+            return send_reply(message, "Stop playback before changing channel-play mode.")
+        previous = playback_chat_id(message.chat.id)
+        set_setting(f"channelplay:{message.chat.id}", 0)
+        if previous != message.chat.id and get_setting(f"channelplay_source:{previous}", None) == message.chat.id:
+            set_setting(f"channelplay_source:{previous}", 0)
+        return send_reply(message, "✅ Channel play disabled. Music will play in this group.")
+    if queues.current(message.chat.id):
+        return send_reply(message, "Stop playback before changing channel-play mode.")
+    try:
+        if value.lower() == "linked":
+            group = bot.get_chat(message.chat.id)
+            channel = getattr(group, "linked_chat", None)
+            if not channel:
+                return send_reply(message, "This group does not have a linked channel.")
+            channel = bot.get_chat(channel.id)
+        else:
+            channel = bot.get_chat(value)
+        if channel.type != ChatType.CHANNEL:
+            return send_reply(message, "Give a Telegram channel or use /channelplay linked.")
+        owner = bot.get_chat_member(channel.id, message.from_user.id)
+        if owner.status != ChatMemberStatus.OWNER:
+            return send_reply(message, "Only the linked channel owner can enable channel play.")
+        bot_member = bot.get_chat_member(channel.id, bot.get_me().id)
+        if bot_member.status not in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER):
+            return send_reply(message, "Add AvyraMusic as an admin in that channel first.")
+        privileges = getattr(bot_member, "privileges", None)
+        if bot_member.status != ChatMemberStatus.OWNER and (
+            not getattr(privileges, "can_invite_users", False)
+            or not getattr(privileges, "can_manage_video_chats", False)
+        ):
+            return send_reply(message, "The bot needs Invite Users and Manage Video Chats permissions in the channel.")
+        previous = playback_chat_id(message.chat.id)
+        existing_source = get_setting(f"channelplay_source:{channel.id}", None)
+        if existing_source and int(existing_source) != message.chat.id:
+            return send_reply(message, "That channel is already assigned to another group.")
+        if previous != message.chat.id and previous != channel.id:
+            set_setting(f"channelplay_source:{previous}", 0)
+        set_setting(f"channelplay:{message.chat.id}", channel.id)
+        set_setting(f"channelplay_source:{channel.id}", message.chat.id)
+        send_reply(message, "✅ Channel play enabled. Voice chat target: <b>{}</b> (<code>{}</code>).".format(html.escape(channel.title or "Channel"), channel.id), parse_mode="html")
+    except Exception as exc:
+        log.exception("Could not configure channel play for group %s", message.chat.id)
+        send_reply(message, "Channel play setup failed: <code>{}</code>".format(html.escape(str(exc)[:200])), parse_mode="html")
