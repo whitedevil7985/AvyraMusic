@@ -80,6 +80,14 @@
     "YOUTUBE_COOKIES_CONTENT": {
       "description": "Optional private Netscape-format YouTube cookies export for yt-dlp bot-check authentication. Keep this secret.",
       "required": false
+    },
+    "MULTIPLATFORM_API_URL": {
+      "description": "Optional multi-platform API base URL for Spotify, Apple Music, JioSaavn, SoundCloud and other links",
+      "required": false
+    },
+    "MULTIPLATFORM_API_KEY": {
+      "description": "Optional API key for the multi-platform API; keep private",
+      "required": false
     }
   }
 }
