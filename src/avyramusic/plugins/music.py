@@ -4,8 +4,24 @@ from ..core.runtime import notify_track_started, handle_stream_end
 from ..platforms import multiplatform
 from ..platforms.youtube import resolve_playlist_tracks
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LinkPreviewOptions
-from pyrogram.enums import ParseMode
+from pyrogram.enums import ParseMode, ChatMemberStatus
 from urllib.parse import urlparse
+
+
+def _can_use_external_streams(chat_id: int, user_id: int) -> bool:
+    """Allow untrusted external stream URLs only from trusted users/admins."""
+    if (
+        user_id == OWNER_ID
+        or has_access("sudo", user_id)
+        or has_access("auth", user_id)
+        or has_chat_auth(chat_id, user_id)
+    ):
+        return True
+    try:
+        member = bot.get_chat_member(chat_id, user_id)
+        return member.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER)
+    except Exception:
+        return False
 
 
 def _duration_text(seconds):
@@ -176,7 +192,6 @@ def track_control_callback(_, query):
             current = queues.current(chat_id)
             if next_track is None:
                 if current and get_setting(f"autoplay:{chat_id}", False):
-                    # Reuse the normal stream-end path to start a recommendation.
                     handle_stream_end(chat_id, msg)
                     query.answer("⏭️ Finding the next song with autoplay…")
                     msg.edit_text(
@@ -264,9 +279,6 @@ def track_control_callback(_, query):
                 cleanup_track(discarded)
             notify_track_started(chat_id, next_track)
             cleanup_track(current)
-            # Match /play: create a fresh Now Playing message with the full
-            # track card and playback controls, rather than editing the
-            # old queued-track notification.
             bot.send_message(
                 chat_id,
                 _track_message(next_track, "Started streaming", next_track.requester_name),
@@ -287,6 +299,7 @@ def track_control_callback(_, query):
         except Exception:
             pass
 
+
 @bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay", "live"]) & filters.group)
 def play_cmd(_, message):
     if not message.from_user:
@@ -303,6 +316,8 @@ def play_cmd(_, message):
     if not players.available:
         return send_reply(message, "Assistant session missing. Configure <code>SESSION, SESSION1, SESSION2, ...</code> first.", parse_mode="html")
     query = " ".join(message.command[1:]).strip()
+    if (command_name == "live" or is_direct_stream_url(query)) and not _can_use_external_streams(message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins, owner, sudo or authorized users can use direct stream URLs.")
     if command_name == "live" and (not query or not is_direct_stream_url(query)):
         return send_reply(message, "Usage: /live https://example.com/live.m3u8")
     replied = message.reply_to_message
@@ -377,9 +392,6 @@ def play_cmd(_, message):
                         cleanup_track(current)
                         for queued in pending:
                             cleanup_track(queued)
-                    # A fresh playback session must never inherit a previous
-                    # session's autoplay preference. Users can enable it manually
-                    # from the Now Playing controls after the first track starts.
                     if current is None:
                         set_setting(f"autoplay:{chat_id}", False)
                     queues.set_current(chat_id, track)
@@ -435,7 +447,7 @@ def queue_action_callback(_, query):
         query.answer("Queue refreshed.")
         return
     _, raw_kind, position_text = query.data.split(":")
-    kind = raw_kind[1:]  # qplay -> play, qremove -> remove
+    kind = raw_kind[1:]
     position = int(position_text)
     try:
         if kind == "remove":
@@ -485,7 +497,7 @@ def skip_cmd(_, message):
         if skip_count < 1:
             raise ValueError("Skip count must be at least 1.")
     except ValueError as exc:
-        return send_reply(message, f"Usage: /skip [count]\\n<code>{html.escape(str(exc))}</code>", parse_mode="html")
+        return send_reply(message, f"Usage: /skip [count]\n<code>{html.escape(str(exc))}</code>", parse_mode="html")
     with queues.lock(chat_id):
         current, pending = queues.snapshot(chat_id)
         if not current:
@@ -519,6 +531,7 @@ def skip_cmd(_, message):
             cleanup_track(item)
         send_reply(message, "⏹️ Queue finished. Left the voice chat.")
 
+
 @bot.on_message(filters.command("remove") & filters.group)
 def remove_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
@@ -539,7 +552,7 @@ def move_cmd(_, message):
     try:
         source, target = int(message.command[1]), int(message.command[2])
         queues.move(message.chat.id, source, target)
-        send_reply(message, f"↕️ Moved queue item {source} to {target}.")
+        send_reply(message, f"↕️ Moved queue item {source} to {target}." )
     except (ValueError, IndexError) as exc:
         send_reply(message, f"Move failed: <code>{html.escape(str(exc))}</code>", parse_mode="html")
 
