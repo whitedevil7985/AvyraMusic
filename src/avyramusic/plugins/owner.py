@@ -119,3 +119,25 @@ def active_chats_cmd(_, message):
         lines.append(f"\\n…and {len(active_ids) - 30} more active chat(s).")
     send_reply(message, "\\n".join(lines), parse_mode="html")
 
+
+
+@bot.on_message(filters.command(["activevc", "activevoice", "activev"]))
+def active_voice_chats_cmd(_, message):
+    if not message.from_user or (
+        message.from_user.id != OWNER_ID and not has_access("sudo", message.from_user.id)
+    ):
+        return send_reply(message, "This command is owner/sudo-only.")
+    active_ids = sorted({chat_id for player in players.players for chat_id in player.active_chats})
+    if not active_ids:
+        return send_reply(message, "🎧 No active voice chats right now.")
+    lines = ["<b>🎧 AvyraMusic — Active Voice Chats</b>"]
+    for index, chat_id in enumerate(active_ids[:40], 1):
+        try:
+            chat = bot.get_chat(chat_id)
+            title = html.escape(chat.title or str(chat_id))
+            lines.append(f"{index}. <b>{title}</b> · <code>{chat_id}</code>")
+        except Exception:
+            lines.append(f"{index}. <code>{chat_id}</code>")
+    if len(active_ids) > 40:
+        lines.append(f"…and {len(active_ids) - 40} more")
+    send_reply(message, "\\n".join(lines), parse_mode="html")
