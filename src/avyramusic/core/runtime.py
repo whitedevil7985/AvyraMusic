@@ -216,7 +216,8 @@ def notify_track_started(chat_id: int, track: Track, chat_title: str | None = No
             f"<b>Track:</b> {html.escape(track.title)}\n"
             f"<b>Type:</b> {media_type}\n"
             f"<b>Requested by:</b> {requester} (<code>{track.requester_id}</code>)\n"
-            f"<b>Assistant:</b> {html.escape(assistant)}"
+            f"<b>Assistant:</b> {html.escape(assistant)}\n"
+            f"<b>Source:</b> {html.escape(track.source or 'Unknown')}"
         )
         bot.send_message(LOGGER_ID, message, parse_mode=ParseMode.HTML)
     except Exception:
@@ -263,7 +264,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
             history.append(recommendation_id)
             set_setting(history_key, history[-50:])
         notify_track_started(chat_id, next_track)
-        log.info("Autoplay started %s in chat %s", next_track.title, chat_id)
+        log.info("Autoplay started %s in chat %s via %s", next_track.title, chat_id, next_track.source or "Unknown")
         # Send a fresh Now Playing card for every autoplay track instead
         # of editing the previous track's card.
         try:
@@ -276,7 +277,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
                 hours, minutes = divmod(minutes, 60)
                 duration = f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
             else:
-                duration = "LIVE"
+                duration = "LIVE" if next_track.source == "Direct stream URL" else "Unavailable"
             autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
             paused = bool(get_setting(f"paused:{chat_id}", False))
             keyboard_rows = [
@@ -312,6 +313,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
                 "🎵 <b>Started streaming</b>\n\n"
                 f"<b>Title:</b> {title}\n\n"
                 f"<b>Duration:</b> {duration} min\n"
+                f"<b>Source:</b> {html.escape(next_track.source or 'Unknown')}\n"
                 "<b>Requested by:</b> <b>Autoplay</b>",
                 parse_mode=ParseMode.HTML,
                 reply_markup=keyboard,
