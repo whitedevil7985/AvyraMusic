@@ -79,7 +79,7 @@ def track_control_callback(_, query):
             if next_track is None:
                 if current and get_setting(f"autoplay:{chat_id}", False):
                     # Reuse the normal stream-end path to start a recommendation.
-                    handle_stream_end(chat_id)
+                    handle_stream_end(chat_id, msg)
                     query.answer("⏭️ Finding the next song with autoplay…")
                     msg.edit_text(
                         "🔄 <b>Autoplay is finding your next song…</b>",
@@ -264,8 +264,8 @@ def skip_cmd(_, message):
                 )
             else:
                 if current and get_setting(f"autoplay:{chat_id}", False):
-                    handle_stream_end(chat_id)
-                    send_reply(message, "🔄 Autoplay is finding your next song…")
+                    status = send_reply(message, "🔄 Autoplay is finding your next song…")
+                    handle_stream_end(chat_id, status)
                 else:
                     players.leave(chat_id)
                     queues.clear(chat_id)
