@@ -96,16 +96,30 @@ def _resolve_ananya_track(query: str, requester_id: int, requester_name: str, vi
 
 
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve YouTube through Ananya and other platform URLs through the optional adapter."""
-    if multiplatform.is_supported_url(query) and multiplatform.detect_platform(query) != "youtube":
+    """Resolve YouTube with Ananya; optionally use the multi-platform provider for other links/searches."""
+    supported = multiplatform.is_supported_url(query)
+    platform = multiplatform.detect_platform(query) if supported else "query"
+    if supported and platform != "youtube":
         return multiplatform.resolve_track(query, requester_id, requester_name, video=False)
+    if not supported and multiplatform.configured():
+        try:
+            return multiplatform.resolve_track(query, requester_id, requester_name, video=False)
+        except Exception as exc:
+            log.warning("Multi-platform text search failed; falling back to Ananya/YouTube: %s", exc)
     return _resolve_ananya_track(query, requester_id, requester_name)
 
 
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve video; supported non-YouTube platforms use the optional provider."""
-    if multiplatform.is_supported_url(query) and multiplatform.detect_platform(query) != "youtube":
+    """Resolve video; non-YouTube sources use the optional multi-platform API."""
+    supported = multiplatform.is_supported_url(query)
+    platform = multiplatform.detect_platform(query) if supported else "query"
+    if supported and platform != "youtube":
         return multiplatform.resolve_track(query, requester_id, requester_name, video=True)
+    if not supported and multiplatform.configured():
+        try:
+            return multiplatform.resolve_track(query, requester_id, requester_name, video=True)
+        except Exception as exc:
+            log.warning("Multi-platform video search failed; falling back to Ananya/YouTube: %s", exc)
     return _resolve_ananya_track(query, requester_id, requester_name, video=True)
 
 
