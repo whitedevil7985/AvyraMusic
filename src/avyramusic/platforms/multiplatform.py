@@ -238,6 +238,7 @@ def resolve_track(source: str, requester_id: int, requester_name: str, video: bo
         requester_name=requester_name,
         webpage_url=webpage,
         is_video=video,
+        source="Multi-platform API",
     )
 
 
