@@ -96,3 +96,17 @@ def test_track_keeps_http_headers_for_stream_sources():
     headers = {"User-Agent": "AvyraMusic"}
     item = Track(title="stream", url="https://example.test/audio", headers=headers)
     assert item.headers == headers
+
+def test_play_now_promotes_selected_queue_position():
+    queues = ChatQueue()
+    queues.add(-1005, track("one"))
+    queues.add(-1005, track("two"))
+    queues.add(-1005, track("three"))
+    queues.add(-1005, track("four"))
+
+    selected = queues.promote_at(-1005, 3)
+
+    assert selected.title == "three"
+    current, pending = queues.snapshot(-1005)
+    assert current.title == "three"
+    assert [item.title for item in pending] == ["one", "two", "four"]
