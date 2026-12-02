@@ -113,6 +113,7 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
     directory = tempfile.mkdtemp(prefix="avyramusic-ananya-")
     target = os.path.join(directory, video_id + suffix)
     keep_file = False
+    response = None
     try:
         response = requests.get(
             ANANYA_API_URL + "/download",
