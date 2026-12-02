@@ -27,7 +27,7 @@ def inline_commands(_, query):
             _article("settings", "⚙️ Group settings", "Open AvyraMusic group settings.", "/settings"),
         ]
     elif term.lower() in {"pause", "resume", "skip", "stop", "queue", "settings"}:
-        command = "/end" if term.lower() == "stop" else "/" + term.lower()
+        command = "/stop" if term.lower() == "stop" else "/" + term.lower()
         results = [_article(term.lower(), command, "Send this AvyraMusic group command.", command)]
     else:
         safe_term = term[:300]
