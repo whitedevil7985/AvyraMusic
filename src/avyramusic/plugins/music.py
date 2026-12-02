@@ -320,15 +320,26 @@ def skip_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
         return send_reply(message, "Only group admins can skip tracks.")
     chat_id = message.chat.id
+    try:
+        skip_count = int(message.command[1]) if len(message.command) > 1 else 1
+        if skip_count < 1:
+            raise ValueError("Skip count must be at least 1.")
+    except ValueError as exc:
+        return send_reply(message, f"Usage: /skip [count]\\n<code>{html.escape(str(exc))}</code>", parse_mode="html")
     with queues.lock(chat_id):
-        next_track = queues.peek_next(chat_id)
-        current = queues.current(chat_id)
-        try:
-            if next_track:
+        current, pending = queues.snapshot(chat_id)
+        if not current:
+            return send_reply(message, "Nothing is playing right now.")
+        if pending and skip_count <= len(pending):
+            position = skip_count
+            next_track = pending[position - 1]
+            try:
                 start_track(chat_id, next_track)
-                queues.promote_next(chat_id)
-                notify_track_started(chat_id, next_track, message.chat.title)
+                next_track, discarded = queues.promote_at_discarding_previous(chat_id, position)
+                for item in discarded:
+                    cleanup_track(item)
                 cleanup_track(current)
+                notify_track_started(chat_id, next_track, message.chat.title)
                 send_reply(
                     message,
                     _track_message(next_track, "Now Playing", next_track.requester_name or message.from_user.first_name or "Listener"),
@@ -336,17 +347,16 @@ def skip_cmd(_, message):
                     reply_markup=_playing_keyboard(chat_id),
                     link_preview_options=LinkPreviewOptions(is_disabled=True),
                 )
-            else:
-                if current and get_setting(f"autoplay:{chat_id}", False):
-                    status = send_reply(message, "🔄 Autoplay is finding your next song…")
-                    handle_stream_end(chat_id, status)
-                else:
-                    players.leave(chat_id)
-                    queues.clear(chat_id)
-                    cleanup_track(current)
-                    send_reply(message, "⏹️ Queue finished. Left the voice chat.")
-        except Exception as exc:
-            send_reply(message, f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+            except Exception as exc:
+                log.exception("Skip failed in chat %s", chat_id)
+                send_reply(message, f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
+            return
+        players.leave(chat_id)
+        queues.clear(chat_id)
+        cleanup_track(current)
+        for item in pending:
+            cleanup_track(item)
+        send_reply(message, "⏹️ Queue finished. Left the voice chat.")
 
 @bot.on_message(filters.command("remove") & filters.group)
 def remove_cmd(_, message):
