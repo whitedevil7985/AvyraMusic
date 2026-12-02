@@ -3,6 +3,7 @@ from .core.runtime import bot, players, log
 from .config import LOGGER_ID
 from pyrogram.enums import ParseMode
 from datetime import datetime, timezone
+import html
 from .plugins import general, music, playback, admin, owner  # noqa: F401
 
 def main() -> None:
@@ -18,33 +19,48 @@ def main() -> None:
         log.info(
             "AvyraMusic bot started successfully: %s | bot_id=%s",
             username,
-            account.id,
-        )
-        if LOGGER_ID:
-            started_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+            account.id        if LOGGER_ID:
+            started_at = datetime.now(timezone.utc).strftime("%d %b %Y • %H:%M:%S UTC")
             try:
+                safe_username = html.escape(username)
                 bot.send_message(
                     LOGGER_ID,
-                    f"🟢 <b>AVYRAMUSIC BOT STARTED</b>\n"
-                    f"🤖 Account: {username}\n"
-                    f"🆔 Bot ID: <code>{account.id}</code>\n"
-                    f"🕒 Time: <code>{started_at}</code>",
+                    "╭━━━━━━━━━━━━━━━━━━━━╮\\n"
+                    "   <b>AVYRA MUSIC</b>  <i>• SYSTEM ONLINE</i>\\n"
+                    "╰━━━━━━━━━━━━━━━━━━━━╯\\n\\n"
+                    "🟢 <b>BOT STARTED SUCCESSFULLY</b>\\n"
+                    "━━━━━━━━━━━━━━━━━━━━\\n"
+                    f"🤖 <b>Account</b>  {safe_username}\\n"
+                    f"🆔 <b>Bot ID</b>  <code>{account.id}</code>\\n"
+                    f"👥 <b>Assistants</b>  <code>{len(players.players)}</code> active\\n"
+                    f"🕒 <b>Started</b>  <code>{started_at}</code>\\n"
+                    "━━━━━━━━━━━━━━━━━━━━\\n"
+                    "<i>All systems are ready. Enjoy the music! 🎶</i>",
                     parse_mode=ParseMode.HTML,
                 )
                 for player in players.players:
                     assistant = player.client.get_me()
                     assistant_name = f"@{assistant.username}" if assistant.username else assistant.first_name
+                    safe_assistant_name = html.escape(assistant_name)
+                    safe_session = html.escape(str(player.client.name))
                     bot.send_message(
                         LOGGER_ID,
-                        f"🟢 <b>ASSISTANT STARTED</b>\n"
-                        f"👤 Session: <code>{player.client.name}</code>\n"
-                        f"Account: {assistant_name}\n"
-                        f"🆔 User ID: <code>{assistant.id}</code>\n"
-                        f"🕒 Time: <code>{started_at}</code>",
+                        "╭━━━━━━━━━━━━━━━━━━━━╮\\n"
+                        "   <b>AVYRA MUSIC</b>  <i>• VOICE NODE</i>\\n"
+                        "╰━━━━━━━━━━━━━━━━━━━━╯\\n\\n"
+                        "🟢 <b>ASSISTANT CONNECTED</b>\\n"
+                        "━━━━━━━━━━━━━━━━━━━━\\n"
+                        f"🎧 <b>Account</b>  {safe_assistant_name}\\n"
+                        f"🧩 <b>Session</b>  <code>{safe_session}</code>\\n"
+                        f"🆔 <b>User ID</b>  <code>{assistant.id}</code>\\n"
+                        f"🕒 <b>Connected</b>  <code>{started_at}</code>\\n"
+                        "━━━━━━━━━━━━━━━━━━━━\\n"
+                        "<i>Voice assistant is ready to stream. 🎵</i>",
                         parse_mode=ParseMode.HTML,
                     )
             except Exception:
                 log.exception("Could not send startup notification(s) to LOGGER_ID=%s", LOGGER_ID)
+ LOGGER_ID)
         else:
             log.info("LOGGER_ID is not configured; Telegram startup notifications are disabled")
         from pytgcalls import idle
