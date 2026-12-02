@@ -15,7 +15,7 @@ from ..platforms.youtube import resolve_track, resolve_video_track, resolve_tele
 import os
 from .playback import PlaybackManager
 from .queue import queues, Track
-from ..database.storage import add_access, remove_access, has_access, get_setting, set_setting, stats as storage_stats, register_user, get_users
+from ..database.storage import add_access, remove_access, has_access, has_chat_auth, get_setting, set_setting, stats as storage_stats, register_user, get_users
 from ..utils.i18n import translate
 from ..utils.time import parse_timestamp, format_timestamp
 
@@ -57,7 +57,7 @@ def mention(user) -> str:
 
 
 def is_admin(client: Client, chat_id: int, user_id: int) -> bool:
-    if user_id == OWNER_ID or has_access("sudo", user_id) or has_access("auth", user_id):
+    if user_id == OWNER_ID or has_access("sudo", user_id) or has_access("auth", user_id) or has_chat_auth(chat_id, user_id):
         return True
     if not get_setting(f"adminmode:{chat_id}", True):
         return True
