@@ -198,31 +198,44 @@ def _resolve_ananya_track(query: str, requester_id: int, requester_name: str, vi
 
 
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve YouTube with Ananya; optionally use the multi-platform provider for other links/searches."""
+    """Prefer Ananya + InnerTube for YouTube search so duration metadata is retained."""
     supported = multiplatform.is_supported_url(query)
     platform = multiplatform.detect_platform(query) if supported else "query"
     if supported and platform != "youtube":
         return multiplatform.resolve_track(query, requester_id, requester_name, video=False)
-    if not supported and multiplatform.configured():
-        try:
+
+    # Plain text searches must go through InnerTube first. It returns the
+    # duration alongside the video ID; the multi-platform search endpoint may
+    # omit duration and its yt-dlp fallback is blocked on some Heroku dyno IPs.
+    try:
+        track = _resolve_ananya_track(query, requester_id, requester_name)
+        if track.duration > 0:
+            log.info("YouTube search metadata retained: duration=%ss provider=%s", track.duration, track.source)
+        return track
+    except Exception as ananya_error:
+        log.warning("Ananya/InnerTube resolution failed; trying multi-platform fallback: %s", ananya_error)
+        if multiplatform.configured():
             return multiplatform.resolve_track(query, requester_id, requester_name, video=False)
-        except Exception as exc:
-            log.warning("Multi-platform text search failed; falling back to Ananya/YouTube: %s", exc)
-    return _resolve_ananya_track(query, requester_id, requester_name)
+        raise
 
 
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve video; non-YouTube sources use the optional multi-platform API."""
+    """Prefer Ananya + InnerTube for YouTube video search; use multi-platform for other URLs."""
     supported = multiplatform.is_supported_url(query)
     platform = multiplatform.detect_platform(query) if supported else "query"
     if supported and platform != "youtube":
         return multiplatform.resolve_track(query, requester_id, requester_name, video=True)
-    if not supported and multiplatform.configured():
-        try:
+
+    try:
+        track = _resolve_ananya_track(query, requester_id, requester_name, video=True)
+        if track.duration > 0:
+            log.info("YouTube video metadata retained: duration=%ss provider=%s", track.duration, track.source)
+        return track
+    except Exception as ananya_error:
+        log.warning("Ananya/InnerTube video resolution failed; trying multi-platform fallback: %s", ananya_error)
+        if multiplatform.configured():
             return multiplatform.resolve_track(query, requester_id, requester_name, video=True)
-        except Exception as exc:
-            log.warning("Multi-platform video search failed; falling back to Ananya/YouTube: %s", exc)
-    return _resolve_ananya_track(query, requester_id, requester_name, video=True)
+        raise
 
 
 def resolve_playlist_tracks(
