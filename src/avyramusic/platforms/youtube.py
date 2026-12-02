@@ -14,6 +14,7 @@ import requests
 from yt_dlp import YoutubeDL
 
 from ..config import YOUTUBE_COOKIES, MUSIC_API_URL, ANANYA_API_URL, ANANYA_API_KEY
+from . import multiplatform
 from ..core.queue import Track
 
 log = logging.getLogger("avyramusic.downloader")
@@ -95,13 +96,41 @@ def _resolve_ananya_track(query: str, requester_id: int, requester_name: str, vi
 
 
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve metadata, then download audio using Ananya's /download API."""
+    """Resolve YouTube through Ananya and other platform URLs through the optional adapter."""
+    if multiplatform.is_supported_url(query) and multiplatform.detect_platform(query) != "youtube":
+        return multiplatform.resolve_track(query, requester_id, requester_name, video=False)
     return _resolve_ananya_track(query, requester_id, requester_name)
 
 
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve metadata, then download video using Ananya's /download API."""
+    """Resolve video; supported non-YouTube platforms use the optional provider."""
+    if multiplatform.is_supported_url(query) and multiplatform.detect_platform(query) != "youtube":
+        return multiplatform.resolve_track(query, requester_id, requester_name, video=True)
     return _resolve_ananya_track(query, requester_id, requester_name, video=True)
+
+
+def resolve_playlist_tracks(
+    url: str, requester_id: int, requester_name: str, limit: int = 15
+) -> list[Track]:
+    """Resolve a provider playlist into playable tracks, skipping unavailable entries."""
+    entries = multiplatform.playlist_tracks(url, limit=limit)
+    if not entries:
+        raise RuntimeError("The multi-platform API returned an empty or unsupported playlist.")
+    resolved: list[Track] = []
+    failures = 0
+    for entry in entries:
+        source = entry.get("link") or entry.get("title") or ""
+        if not source:
+            continue
+        try:
+            track = resolve_track(source, requester_id, requester_name)
+            resolved.append(track)
+        except Exception:
+            failures += 1
+            log.warning("Could not resolve playlist item %s", entry.get("title", source)[:100], exc_info=True)
+    if not resolved:
+        raise RuntimeError(f"Could not resolve any playlist tracks ({failures} failed).")
+    return resolved
 
 
 def _download_ananya_track(video_id, query, title, duration, requester_id, requester_name, video=False):
