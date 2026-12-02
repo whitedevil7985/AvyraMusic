@@ -68,8 +68,47 @@ def is_admin(client: Client, chat_id: int, user_id: int) -> bool:
         return False
 
 
+def _invite_assistants_if_needed(chat_id: int) -> int:
+    """Invite configured assistant accounts when Telegram says they cannot access this group."""
+    bot_account = bot.get_me()
+    bot_member = bot.get_chat_member(chat_id, bot_account.id)
+    if bot_member.status not in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER):
+        raise RuntimeError("Bot must be an administrator to invite AvyraMusic assistants.")
+    privileges = getattr(bot_member, "privileges", None)
+    if bot_member.status != ChatMemberStatus.OWNER and not getattr(privileges, "can_invite_users", False):
+        raise RuntimeError("Bot admin is missing the 'Invite Users' permission.")
+
+    invited = 0
+    for player in players.players:
+        try:
+            account = players._submit(players._invoke(player.client, "get_me"))
+            try:
+                member = bot.get_chat_member(chat_id, account.id)
+                if member.status not in (ChatMemberStatus.LEFT, ChatMemberStatus.BANNED):
+                    continue
+            except Exception as check_error:
+                # A missing participant is commonly reported as USER_NOT_PARTICIPANT.
+                if "USER_NOT_PARTICIPANT" not in str(check_error).upper() and "PARTICIPANT_ID_INVALID" not in str(check_error).upper():
+                    raise
+            bot.add_chat_members(chat_id, account.id)
+            invited += 1
+            log.info("Automatically invited assistant %s (%s) to chat %s", player.client.name, account.id, chat_id)
+        except Exception as exc:
+            log.warning("Could not auto-invite assistant %s to chat %s: %s", player.client.name, chat_id, exc)
+    return invited
+
+
 def start_track(chat_id: int, track: Track) -> None:
-    players.play(chat_id, track)
+    try:
+        players.play(chat_id, track)
+    except Exception as exc:
+        if "CHANNEL_INVALID" not in str(exc).upper():
+            raise
+        log.warning("Assistant cannot access chat %s; trying automatic assistant invite", chat_id)
+        invited = _invite_assistants_if_needed(chat_id)
+        if not invited:
+            log.warning("No new assistant was invited to chat %s; retrying playback once", chat_id)
+        players.play(chat_id, track)
 
 
 def notify_track_started(chat_id: int, track: Track, chat_title: str | None = None) -> None:
