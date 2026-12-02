@@ -70,16 +70,16 @@ HELP_PAGES = {
         "<i>Bot-wide tools for trusted sudo users.</i>\n\n"
         "• <code>/ac</code> — List active voice chats\n"
         "• <code>/stats</code> — View bot statistics\n"
-        "• <code>/broadcast</code> — Broadcast a message\n"
         "• <code>/gban</code> / <code>/ungban</code> — Global block/unblock\n"
         "• <code>/gbanlist</code> — List globally blocked users\n"
-        "• <code>/sysinfo</code> / <code>/disk</code> / <code>/health</code> — Diagnostics"
+        "• <code>/sysinfo</code> / <code>/disk</code> / <code>/health</code> / <code>/latency</code> — Diagnostics"
     ),
     "owner": (
         "<b>👑 Owner Commands</b>\n\n"
         "<i>Restricted bot administration.</i>\n\n"
         "• <code>/addsudo</code> — Grant sudo access\n"
         "• <code>/delsudo</code> — Revoke sudo access\n"
+        "• <code>/broadcast [users|groups|both]</code> — Owner-only message broadcast\n"
         "• <code>/maintenance</code> — Toggle maintenance mode\n"
         "• <code>/restart</code> — Restart the worker"
     ),
