@@ -17,6 +17,7 @@ def stats_cmd(_, message):
         f"Active voice chats: <code>{active}</code>\n"
         f"Sudo users: <code>{data['sudo']}</code>\n"
         f"Authorized users: <code>{data['auth']}</code>\n"
+        f"Globally blocked users: <code>{data.get('banned', 0)}</code>\n"
         f"Stored settings: <code>{data['settings']}</code>\n"
         f"Registered users: <code>{data['users']}</code>",
         parse_mode="html",
