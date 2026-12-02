@@ -18,6 +18,7 @@ _memory: dict[str, Any] = {
     "users": set(),
     "chats": set(),
     "group_auth": {},
+    "banned": set(),
 }
 _db = None
 if MONGO_DB_URI:
@@ -221,3 +222,61 @@ def get_chat_auth(chat_id: int) -> list[int]:
     except (PyMongoError, KeyError, TypeError, ValueError):
         log.exception("Could not list group authorization for %s", chat_id)
         return sorted(_memory["group_auth"].get(chat_id, set()))
+
+
+
+def add_banned_user(user_id: int) -> None:
+    """Persist a globally blocked Telegram user."""
+    user_id = int(user_id)
+    with _lock:
+        _memory["banned"].add(user_id)
+        if _db is not None:
+            try:
+                _db.banned_users.update_one(
+                    {"user_id": user_id},
+                    {"$set": {"user_id": user_id}},
+                    upsert=True,
+                )
+            except PyMongoError:
+                log.exception("Could not persist global ban for %s", user_id)
+
+
+def remove_banned_user(user_id: int) -> None:
+    user_id = int(user_id)
+    with _lock:
+        _memory["banned"].discard(user_id)
+        if _db is not None:
+            try:
+                _db.banned_users.delete_one({"user_id": user_id})
+            except PyMongoError:
+                log.exception("Could not remove global ban for %s", user_id)
+
+
+def get_banned_users() -> list[int]:
+    if _db is None:
+        return sorted(_memory["banned"])
+    try:
+        users = {int(item["user_id"]) for item in _db.banned_users.find({}, {"user_id": 1})}
+        with _lock:
+            _memory["banned"].update(users)
+        return sorted(users)
+    except (PyMongoError, KeyError, TypeError, ValueError):
+        log.exception("Could not read globally banned users")
+        return sorted(_memory["banned"])
+
+
+def is_banned_user(user_id: int) -> bool:
+    user_id = int(user_id)
+    if user_id in _memory["banned"]:
+        return True
+    if _db is None:
+        return False
+    try:
+        exists = _db.banned_users.find_one({"user_id": user_id}, {"_id": 1}) is not None
+        if exists:
+            with _lock:
+                _memory["banned"].add(user_id)
+        return exists
+    except PyMongoError:
+        log.exception("Could not check global ban for %s", user_id)
+        return False
