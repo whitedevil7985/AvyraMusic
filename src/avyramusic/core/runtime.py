@@ -69,7 +69,7 @@ def is_admin(client: Client, chat_id: int, user_id: int) -> bool:
 
 
 def _invite_assistants_if_needed(chat_id: int) -> int:
-    """Invite configured assistant accounts when Telegram says they cannot access this group."""
+    """Create one-use invite links and let each missing assistant join itself."""
     bot_account = bot.get_me()
     bot_member = bot.get_chat_member(chat_id, bot_account.id)
     if bot_member.status not in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER):
@@ -78,24 +78,37 @@ def _invite_assistants_if_needed(chat_id: int) -> int:
     if bot_member.status != ChatMemberStatus.OWNER and not getattr(privileges, "can_invite_users", False):
         raise RuntimeError("Bot admin is missing the 'Invite Users' permission.")
 
-    invited = 0
+    joined = 0
     for player in players.players:
+        invite = None
         try:
             account = players._submit(players._invoke(player.client, "get_me"))
             try:
                 member = bot.get_chat_member(chat_id, account.id)
                 if member.status not in (ChatMemberStatus.LEFT, ChatMemberStatus.BANNED):
+                    log.info("Assistant %s is already in chat %s", player.client.name, chat_id)
+                    continue
+                if member.status == ChatMemberStatus.BANNED:
+                    log.warning("Assistant %s is banned in chat %s; cannot auto-join", player.client.name, chat_id)
                     continue
             except Exception as check_error:
-                # A missing participant is commonly reported as USER_NOT_PARTICIPANT.
-                if "USER_NOT_PARTICIPANT" not in str(check_error).upper() and "PARTICIPANT_ID_INVALID" not in str(check_error).upper():
+                error_text = str(check_error).upper()
+                if not any(code in error_text for code in ("USER_NOT_PARTICIPANT", "PARTICIPANT_ID_INVALID")):
                     raise
-            bot.add_chat_members(chat_id, account.id)
-            invited += 1
-            log.info("Automatically invited assistant %s (%s) to chat %s", player.client.name, account.id, chat_id)
+
+            invite = bot.create_chat_invite_link(chat_id, member_limit=1)
+            players._submit(players._invoke(player.client, "join_chat", invite.invite_link))
+            joined += 1
+            log.info("Assistant %s (%s) joined chat %s using a one-use invite link", player.client.name, account.id, chat_id)
         except Exception as exc:
-            log.warning("Could not auto-invite assistant %s to chat %s: %s", player.client.name, chat_id, exc)
-    return invited
+            log.warning("Could not auto-join assistant %s to chat %s: %s", player.client.name, chat_id, exc, exc_info=True)
+        finally:
+            if invite:
+                try:
+                    bot.revoke_chat_invite_link(chat_id, invite.invite_link)
+                except Exception:
+                    log.debug("Could not revoke temporary assistant invite link in chat %s", chat_id, exc_info=True)
+    return joined
 
 
 def start_track(chat_id: int, track: Track) -> None:
@@ -104,12 +117,14 @@ def start_track(chat_id: int, track: Track) -> None:
     except Exception as exc:
         if "CHANNEL_INVALID" not in str(exc).upper():
             raise
-        log.warning("Assistant cannot access chat %s; trying automatic assistant invite", chat_id)
-        invited = _invite_assistants_if_needed(chat_id)
-        if not invited:
-            log.warning("No new assistant was invited to chat %s; retrying playback once", chat_id)
+        log.warning("Assistant cannot access chat %s; attempting self-join via bot invite link", chat_id)
+        joined = _invite_assistants_if_needed(chat_id)
+        if joined:
+            log.info("Auto-joined %s assistant account(s) to chat %s; retrying playback", joined, chat_id)
+        else:
+            log.warning("No assistant joined chat %s; retrying playback once to capture the actual Telegram error", chat_id)
         players.play(chat_id, track)
-
+    
 
 def notify_track_started(chat_id: int, track: Track, chat_title: str | None = None) -> None:
     """Send a best-effort playback event to the configured Telegram logger."""
