@@ -93,7 +93,14 @@ def _invite_assistants_if_needed(chat_id: int) -> int:
                     continue
             except Exception as check_error:
                 error_text = str(check_error).upper()
-                if not any(code in error_text for code in ("USER_NOT_PARTICIPANT", "PARTICIPANT_ID_INVALID")):
+                # The bot may not have this user peer cached yet. In that case,
+                # let the assistant account join through the temporary invite link;
+                # this also teaches its own Pyrogram session about the group peer.
+                if not any(code in error_text for code in (
+                    "USER_NOT_PARTICIPANT",
+                    "PARTICIPANT_ID_INVALID",
+                    "PEER_ID_INVALID",
+                )):
                     raise
 
             invite = bot.create_chat_invite_link(chat_id, member_limit=1)
