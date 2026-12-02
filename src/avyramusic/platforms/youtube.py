@@ -254,7 +254,7 @@ def _extract_innertube_result(data):
 
 
 def _search_innertube_video(query: str) -> dict | None:
-    for client_name, client_id, version, origin, user_agent in _INNERTUBE_PROFILES:
+    for client_name, client_id, version, origin, user_agent in _INNERTUBE_PROFILES[:3]:
         payload = {
             "context": {"client": {
                 "clientName": client_name, "clientVersion": version,
@@ -561,11 +561,41 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
         ]
     random.shuffle(candidates)
     last_error = None
-    for item in candidates[:20]:
+    for item in candidates[:5]:
         try:
-            track = resolve_track(item["url"], 0, "AvyraMusic Autoplay")
-            # The stream provider may return the query URL as its title and
-            # omit duration. Keep authoritative metadata from YouTube's mix.
+            # Autoplay should resolve a stream URL, not download a complete
+            # MP3 through the optional media API. That full-file download made
+            # manual Skip wait far too long.
+            track = _provider_track(item["url"], 0, "AvyraMusic Autoplay")
+            if track is None:
+                fast_options = dict(YDL_BASE)
+                fast_options.update({
+                    "socket_timeout": 7,
+                    "retries": 1,
+                    "extractor_retries": 1,
+                })
+                with YoutubeDL(fast_options) as ydl:
+                    info = ydl.extract_info(item["url"], download=False)
+                    if info and "entries" in info:
+                        info = next((entry for entry in info["entries"] if entry), None)
+                    if not info:
+                        raise ValueError("YouTube returned no playable autoplay result")
+                    stream_url = info.get("url")
+                    if not stream_url:
+                        formats = info.get("requested_formats") or []
+                        audio_formats = [fmt for fmt in formats if fmt.get("acodec") not in (None, "none")]
+                        stream_url = audio_formats[0].get("url") if audio_formats else None
+                    if not stream_url:
+                        raise ValueError("No audio stream URL in autoplay result")
+                    track = Track(
+                        title=item["title"],
+                        url=stream_url,
+                        duration=int(item["duration"]),
+                        requester_id=0,
+                        requester_name="AvyraMusic Autoplay",
+                        webpage_url=item["url"],
+                        headers=info.get("http_headers") if isinstance(info.get("http_headers"), dict) else None,
+                    )
             track = replace(
                 track,
                 title=item["title"],
