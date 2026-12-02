@@ -30,17 +30,7 @@ def main() -> None:
                 safe_username = html.escape(username)
                 bot.send_message(
                     LOGGER_ID,
-                    "╭━━━━━━━━━━━━━━━━━━━━╮\n"
-                    "   <b>AVYRA MUSIC</b>  <i>• SYSTEM ONLINE</i>\n"
-                    "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
-                    "🟢 <b>BOT STARTED SUCCESSFULLY</b>\n"
-                    "━━━━━━━━━━━━━━━━━━━━\n"
-                    f"🤖 <b>Account</b>  {safe_username}\n"
-                    f"🆔 <b>Bot ID</b>  <code>{account.id}</code>\n"
-                    f"👥 <b>Assistants</b>  <code>{len(players.players)}</code> active\n"
-                    f"🕒 <b>Started</b>  <code>{started_at}</code>\n"
-                    "━━━━━━━━━━━━━━━━━━━━\n"
-                    "<i>All systems are ready. Enjoy the music! 🎶</i>",
+                    f"🟢 <b>AVYRAMUSIC BOT ONLINE</b>  •  🤖 {safe_username}  •  🆔 <code>{account.id}</code>  •  🎧 <code>{len(players.players)}</code> assistants  •  🕒 <code>{started_at}</code>",
                     parse_mode=ParseMode.HTML,
                 )
                 for player in players.players:
@@ -50,17 +40,7 @@ def main() -> None:
                     safe_session = html.escape(str(player.client.name))
                     bot.send_message(
                         LOGGER_ID,
-                        "╭━━━━━━━━━━━━━━━━━━━━╮\n"
-                        "   <b>AVYRA MUSIC</b>  <i>• VOICE NODE</i>\n"
-                        "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
-                        "🟢 <b>ASSISTANT CONNECTED</b>\n"
-                        "━━━━━━━━━━━━━━━━━━━━\n"
-                        f"🎧 <b>Account</b>  {safe_assistant_name}\n"
-                        f"🧩 <b>Session</b>  <code>{safe_session}</code>\n"
-                        f"🆔 <b>User ID</b>  <code>{assistant.id}</code>\n"
-                        f"🕒 <b>Connected</b>  <code>{started_at}</code>\n"
-                        "━━━━━━━━━━━━━━━━━━━━\n"
-                        "<i>Voice assistant is ready to stream. 🎵</i>",
+                        f"🟢 <b>ASSISTANT ONLINE</b>  •  🎧 {safe_assistant_name}  •  🧩 <code>{safe_session}</code>  •  🆔 <code>{assistant.id}</code>  •  🕒 <code>{started_at}</code>",
                         parse_mode=ParseMode.HTML,
                     )
             except Exception:
