@@ -84,6 +84,18 @@ class ChatQueue:
             self._current[chat_id] = selected
             return selected
 
+    def promote_at_discarding_previous(self, chat_id: int, position: int) -> tuple[Track, list[Track]]:
+        """Play a selected item and discard all pending items before it."""
+        with self.lock(chat_id):
+            items = list(self._pending[chat_id])
+            if position < 1 or position > len(items):
+                raise IndexError("Queue position is out of range")
+            discarded = items[:position - 1]
+            selected = items[position - 1]
+            self._pending[chat_id] = deque(items[position:])
+            self._current[chat_id] = selected
+            return selected, discarded
+
     def remove_at(self, chat_id: int, position: int) -> Track:
         with self.lock(chat_id):
             if position < 1 or position > len(self._pending[chat_id]):
