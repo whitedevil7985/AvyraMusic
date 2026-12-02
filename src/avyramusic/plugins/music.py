@@ -40,8 +40,7 @@ def _track_message(track, heading, requester):
     return (
         f"🎵 <b>{heading}</b>\n\n"
         f"<b>Title:</b> {title}\n\n"
-        f"<b>Duration:</b> {_duration_text(track.duration, live=(track.source == 'Direct stream URL'))} min\n"
-        f"<b>Source:</b> {html.escape(track.source or 'Unknown')}\n"
+        f"<b>Duration:</b> {_duration_text(track.duration, live=(track.source == 'Direct stream URL'))}\n"
         f"<b>Requested by:</b> <b>{html.escape(requester)}</b>"
     )
 
