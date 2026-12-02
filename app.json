@@ -1,7 +1,12 @@
 {
   "name": "avyra-music",
   "description": "AvyraMusic Telegram group voice-chat music bot",
-  "keywords": ["telegram", "music", "python", "pytgcalls"],
+  "keywords": [
+    "telegram",
+    "music",
+    "python",
+    "pytgcalls"
+  ],
   "stack": "container",
   "env": {
     "API_ID": {
@@ -70,6 +75,10 @@
     "LOG_LEVEL": {
       "description": "Logging level",
       "value": "INFO",
+      "required": false
+    },
+    "YOUTUBE_COOKIES_CONTENT": {
+      "description": "Optional private Netscape-format YouTube cookies export for yt-dlp bot-check authentication. Keep this secret.",
       "required": false
     }
   }
