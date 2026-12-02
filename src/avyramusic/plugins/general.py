@@ -1,6 +1,10 @@
 """Start, help and basic utility commands."""
 import html
 import logging
+import os
+import time
+import shutil
+import psutil
 log = logging.getLogger('avyramusic.general')
 from pyrogram import filters
 from pyrogram.enums import ParseMode
@@ -171,9 +175,93 @@ def id_cmd(_, message):
     send_reply(message, f"Chat ID: <code>{message.chat.id}</code>\n{user_line}", parse_mode=ParseMode.HTML)
 
 
+_PING_BOOT_TIME = time.monotonic()
+
+
+def _ping_memory_percent():
+    """Prefer the dyno/container memory limit over host-wide memory."""
+    try:
+        current_path = "/sys/fs/cgroup/memory.current"
+        limit_path = "/sys/fs/cgroup/memory.max"
+        if os.path.exists(current_path) and os.path.exists(limit_path):
+            with open(current_path, encoding="utf-8") as stream:
+                current = int(stream.read().strip())
+            with open(limit_path, encoding="utf-8") as stream:
+                limit_text = stream.read().strip()
+            if limit_text != "max" and int(limit_text) > 0:
+                return current / int(limit_text) * 100
+        current_path = "/sys/fs/cgroup/memory/memory.usage_in_bytes"
+        limit_path = "/sys/fs/cgroup/memory/memory.limit_in_bytes"
+        if os.path.exists(current_path) and os.path.exists(limit_path):
+            with open(current_path, encoding="utf-8") as stream:
+                current = int(stream.read().strip())
+            with open(limit_path, encoding="utf-8") as stream:
+                limit = int(stream.read().strip())
+            if 0 < limit < (1 << 60):
+                return current / limit * 100
+    except (OSError, ValueError):
+        pass
+    return psutil.virtual_memory().percent
+
+
+def _pytgcalls_ping():
+    for player in players.players:
+        if not callable(getattr(player.calls, "ping", None)):
+            continue
+        try:
+            result = players._submit(players._invoke(player.calls, "ping"), timeout=5)
+            if isinstance(result, (int, float)):
+                return f"{float(result):.3f}ms"
+            if isinstance(result, dict):
+                value = result.get("ping") or result.get("latency")
+                if isinstance(value, (int, float)):
+                    return f"{float(value):.3f}ms"
+        except Exception:
+            log.debug("Could not read PyTgCalls ping", exc_info=True)
+    return "N/A"
+
+
 @bot.on_message(filters.command("ping"))
 def ping_cmd(_, message):
-    send_reply(message, f"<b>⚡ AvyraMusic is online</b> · assistants: <b>{len(players.players)}</b>", parse_mode=ParseMode.HTML)
+    started = time.perf_counter()
+    try:
+        bot.get_me()
+        telegram_ping = (time.perf_counter() - started) * 1000
+        ping_text = f"<b>{telegram_ping:.3f}ms</b>"
+    except Exception:
+        ping_text = "<b>Unavailable</b>"
+
+    uptime = int(time.monotonic() - _PING_BOOT_TIME)
+    hours, remainder = divmod(uptime, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    uptime_text = f"{hours}h:{minutes}m:{seconds}s"
+    try:
+        ram_percent = _ping_memory_percent()
+    except Exception:
+        ram_percent = 0.0
+    try:
+        cpu_percent = psutil.cpu_percent(interval=0.2)
+    except Exception:
+        cpu_percent = 0.0
+    try:
+        disk = shutil.disk_usage("/")
+        disk_percent = disk.used / disk.total * 100 if disk.total else 0.0
+    except Exception:
+        disk_percent = 0.0
+
+    response = (
+        f"● <b>PING :</b> {ping_text}\n\n"
+        "<u><b>Avyra Music STATISTICS :</b></u>\n\n"
+        f"● <b>UPTIME :</b> <b>{uptime_text}</b>\n"
+        f"● <b>RAM USAGE :</b> <b>{ram_percent:.1f}%</b>\n"
+        f"● <b>CPU USAGE :</b> <b>{cpu_percent:.1f}%</b>\n"
+        f"● <b>DISK USAGE :</b> <b>{disk_percent:.1f}%</b>\n"
+        f"● <b>PY-TGCALLS :</b> <b>{_pytgcalls_ping()}</b>"
+    )
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton("SUPPORT ↗", url=SUPPORT_GROUP)
+    ]])
+    send_reply(message, response, parse_mode=ParseMode.HTML, reply_markup=keyboard)
 
 
 
