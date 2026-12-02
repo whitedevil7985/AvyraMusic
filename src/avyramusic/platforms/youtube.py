@@ -448,16 +448,6 @@ def _resolve_search_with_apis(query: str, requester_id: int, requester_name: str
     return track
 
 
-def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve metadata, then download audio using Ananya's /download API."""
-    return _resolve_ananya_track(query, requester_id, requester_name)
-
-
-def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve metadata, then download video using Ananya's /download API."""
-    return _resolve_ananya_track(query, requester_id, requester_name, video=True)
-
-
 def _extract_mix_recommendations(data):
     """Extract YouTube's RD mix items using FallenAPI's playlistPanelVideoRenderer layout."""
     contents = (
