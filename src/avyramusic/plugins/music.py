@@ -60,7 +60,6 @@ def _playing_keyboard(chat_id):
             InlineKeyboardButton("Close", callback_data="avym:close"),
         ],
         [InlineKeyboardButton(f"🔴 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay")],
-        [InlineKeyboardButton("🔁 REPEAT: " + repeat.upper(), callback_data="avym:repeat")],
     ]
     threshold = int(get_setting(f"voteskip_threshold:{chat_id}", 0) or 0)
     if threshold > 0:
