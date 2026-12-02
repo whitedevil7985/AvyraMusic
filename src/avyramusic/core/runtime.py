@@ -312,7 +312,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
             current, pending = queues.snapshot(chat_id)
             if current is None and not pending:
                 try:
-                    players.leave(chat_id)
+                    players.leave(playback_chat_id(chat_id))
                 except Exception:
                     log.exception("Could not leave voice chat after autoplay failure: %s", chat_id)
     finally:
@@ -363,7 +363,7 @@ def handle_stream_end(chat_id: int, status_message=None) -> None:
                         log.info("Queue empty; starting recommendation autoplay for chat %s", chat_id)
                         return
                 try:
-                    players.leave(chat_id)
+                    players.leave(playback_chat_id(chat_id))
                 except Exception:
                     log.exception("Could not leave ended voice chat %s", chat_id)
                 return
