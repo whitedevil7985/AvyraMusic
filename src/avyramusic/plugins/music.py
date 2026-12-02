@@ -92,7 +92,7 @@ def track_control_callback(_, query):
                         reply_markup=_playing_keyboard(chat_id),
                     )
                     return
-                players.leave(chat_id)
+                players.leave(playback_chat_id(chat_id))
                 queues.clear(chat_id)
                 cleanup_track(current)
                 query.answer("Queue finished.")
@@ -112,7 +112,7 @@ def track_control_callback(_, query):
             return
         if action == "stop":
             current, pending = queues.snapshot(chat_id)
-            players.leave(chat_id)
+            players.leave(playback_chat_id(chat_id))
             queues.clear(chat_id)
             cleanup_track(current)
             for item in pending:
@@ -122,7 +122,7 @@ def track_control_callback(_, query):
             return
         if action in ("pause", "resume"):
             paused = action == "pause"
-            players.call_action(chat_id, "pause" if paused else "resume")
+            players.call_action(playback_chat_id(chat_id), "pause" if paused else "resume")
             set_setting(f"paused:{chat_id}", paused)
             query.answer("Paused." if paused else "Resumed.")
             msg.edit_reply_markup(_playing_keyboard(chat_id))
@@ -356,7 +356,7 @@ def skip_cmd(_, message):
                 log.exception("Skip failed in chat %s", chat_id)
                 send_reply(message, f"Skip failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
             return
-        players.leave(chat_id)
+        players.leave(playback_chat_id(chat_id))
         queues.clear(chat_id)
         cleanup_track(current)
         for item in pending:
