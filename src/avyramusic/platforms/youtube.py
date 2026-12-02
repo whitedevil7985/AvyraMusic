@@ -566,7 +566,7 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
             # Autoplay should resolve a stream URL, not download a complete
             # MP3 through the optional media API. That full-file download made
             # manual Skip wait far too long.
-            track = _provider_track(item["url"], 0, "AvyraMusic Autoplay")
+            track = _provider_track(item["url"], 0, "Autoplay")
             if track is None:
                 fast_options = dict(YDL_BASE)
                 fast_options.update({
@@ -592,7 +592,7 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
                         url=stream_url,
                         duration=int(item["duration"]),
                         requester_id=0,
-                        requester_name="AvyraMusic Autoplay",
+                        requester_name="Autoplay",
                         webpage_url=item["url"],
                         headers=info.get("http_headers") if isinstance(info.get("http_headers"), dict) else None,
                     )
@@ -601,7 +601,7 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
                 title=item["title"],
                 duration=int(item["duration"]),
                 webpage_url=item["url"],
-                requester_name="AvyraMusic Autoplay",
+                requester_name="Autoplay",
             )
             return track, item["id"]
         except Exception as exc:
