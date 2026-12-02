@@ -226,6 +226,29 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
                 pass
 
 
+DIRECT_STREAM_EXTENSIONS = (".m3u8", ".m3u", ".mpd", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac", ".mp4", ".webm")
+
+def is_direct_stream_url(value: str) -> bool:
+    parsed = urlparse((value or "").strip())
+    return parsed.scheme in ("http", "https") and parsed.path.lower().endswith(DIRECT_STREAM_EXTENSIONS)
+
+
+def resolve_direct_stream(query: str, requester_id: int, requester_name: str, video: bool = False) -> Track:
+    """Build a live/direct media track without running search or downloading it."""
+    if not is_direct_stream_url(query):
+        raise ValueError("This is not a supported direct audio/video stream URL.")
+    parsed = urlparse(query)
+    title = (parsed.path.rsplit("/", 1)[-1] or "Live stream").split("?", 1)[0]
+    return Track(
+        title=title or "Live stream",
+        url=query,
+        duration=0,
+        requester_id=requester_id,
+        requester_name=requester_name,
+        webpage_url=query,
+        is_video=video,
+    )
+
 def resolve_telegram_audio(client, message, requester_id: int, requester_name: str) -> Track:
     """Download replied Telegram audio to a temporary file for local playback."""
     media = message.audio or message.voice or message.document
