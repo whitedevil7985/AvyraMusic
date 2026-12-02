@@ -82,3 +82,66 @@ def lang_cmd(_, message):
         return send_reply(message, "Usage: /lang en|hi")
     current = get_setting(f"language:{message.chat.id}", "en")
     send_reply(message, f"🌐 Group language: <b>{'Hindi' if current == 'hi' else 'English'}</b>", parse_mode="html")
+
+
+def _resolve_auth_target(message) -> tuple[int, str] | None:
+    if message.reply_to_message and message.reply_to_message.from_user:
+        user = message.reply_to_message.from_user
+        return user.id, user.first_name or str(user.id)
+    if len(message.command) < 2:
+        return None
+    raw = message.command[1].strip()
+    try:
+        user_id = int(raw)
+        user = bot.get_users(user_id)
+    except ValueError:
+        user = bot.get_users(raw.lstrip('@'))
+    except Exception:
+        return None
+    if isinstance(user, (list, tuple)):
+        user = user[0] if user else None
+    if not user:
+        return None
+    return user.id, user.first_name or str(user.id)
+
+
+@bot.on_message(filters.command("auth") & filters.group)
+def group_auth_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can authorize users.")
+    target = _resolve_auth_target(message)
+    if not target:
+        return send_reply(message, "Reply to a user or use /auth @username|user_id.")
+    user_id, name = target
+    add_chat_auth(message.chat.id, user_id)
+    send_reply(message, "✅ Authorized <b>{}</b> (<code>{}</code>) in this group.".format(html.escape(name), user_id), parse_mode="html")
+
+
+@bot.on_message(filters.command("unauth") & filters.group)
+def group_unauth_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can revoke authorized users.")
+    target = _resolve_auth_target(message)
+    if not target:
+        return send_reply(message, "Reply to a user or use /unauth @username|user_id.")
+    user_id, name = target
+    remove_chat_auth(message.chat.id, user_id)
+    send_reply(message, "✅ Removed <b>{}</b> (<code>{}</code>) from this group's authorized list.".format(html.escape(name), user_id), parse_mode="html")
+
+
+@bot.on_message(filters.command(["authlist", "authusers"]) & filters.group)
+def group_auth_list_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can view the authorized list.")
+    users = get_chat_auth(message.chat.id)
+    if not users:
+        return send_reply(message, "No authorized users in this group.")
+    lines = ["<b>🔐 Group Authorized Users</b>"]
+    for index, user_id in enumerate(users[:50], 1):
+        try:
+            user = bot.get_users(user_id)
+            name = html.escape(user.first_name or "User")
+            lines.append("{}. {} — <code>{}</code>".format(index, name, user_id))
+        except Exception:
+            lines.append("{}. <code>{}</code>".format(index, user_id))
+    send_reply(message, "\\n".join(lines), parse_mode="html")
