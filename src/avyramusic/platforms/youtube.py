@@ -62,6 +62,45 @@ def _provider_track(query: str, requester_id: int, requester_name: str) -> Track
 
 
 
+def _ananya_api_results(endpoint: str, params: dict) -> list[dict]:
+    if not ANANYA_API_KEY:
+        raise RuntimeError("ANANYA_API_KEY is required for Ananya-only playback")
+    response = requests.get(
+        ANANYA_API_URL + endpoint,
+        params=params,
+        headers={"X-API-Key": ANANYA_API_KEY},
+        timeout=(5, 20),
+    )
+    response.raise_for_status()
+    data = response.json()
+    results = data.get("results", []) if isinstance(data, dict) else []
+    if not isinstance(results, list):
+        raise ValueError(f"Ananya {endpoint} returned an invalid results field")
+    return [item for item in results if isinstance(item, dict)]
+
+
+def _ananya_pick_track(query: str) -> dict:
+    is_youtube_url = bool(_youtube_video_id(query))
+    endpoint = "/api/get_url" if is_youtube_url else "/api/search"
+    params = {"url": query} if is_youtube_url else {"query": query, "limit": "5"}
+    results = _ananya_api_results(endpoint, params)
+    if not results:
+        raise RuntimeError("Ananya API returned no matching tracks")
+    item = results[0]
+    video_url = str(item.get("url") or item.get("link") or query)
+    video_id = str(item.get("id") or _youtube_video_id(video_url) or "")
+    if not video_id and is_youtube_url:
+        video_id = _youtube_video_id(query) or ""
+    if not video_id:
+        raise RuntimeError("Ananya API result did not include a downloadable track ID")
+    return {
+        "id": video_id,
+        "title": str(item.get("title") or query),
+        "duration": int(item.get("duration") or 0),
+        "url": video_url if video_url.startswith("http") else query,
+    }
+
+
 def _download_ananya_track(video_id, query, title, duration, requester_id, requester_name, video=False):
     """Download MP3/MP4 via Ananya; return None so yt-dlp can take over on failure."""
     if not ANANYA_API_KEY or not video_id:
@@ -348,99 +387,28 @@ def _resolve_search_with_apis(query: str, requester_id: int, requester_name: str
 
 
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Prefer the configured fast provider, then fall back to yt-dlp."""
-    provider_track = _provider_track(query, requester_id, requester_name)
-    if provider_track:
-        return provider_track
+    """Resolve and download every music request through the Ananya API only."""
+    item = _ananya_pick_track(query)
+    track = _download_ananya_track(
+        item["id"], item["url"], item["title"], item["duration"],
+        requester_id, requester_name,
+    )
+    if track is None:
+        raise RuntimeError("Ananya API could not download this track; yt-dlp fallback is disabled")
+    log.info("Resolved music through Ananya API: %s", item["id"])
+    return track
 
-    # For direct YouTube links, try Ananya before yt-dlp metadata extraction.
-    # This avoids YouTube's "Sign in to confirm you're not a bot" gate.
-    video_id = _youtube_video_id(query)
-    if not video_id:
-        searched_track = _resolve_search_with_apis(query, requester_id, requester_name)
-        if searched_track:
-            return searched_track
-    if video_id and ANANYA_API_KEY:
-        api_track = _download_ananya_track(
-            video_id, query, query, 0, requester_id, requester_name
-        )
-        if api_track:
-            log.info("Resolved audio through Ananya API before yt-dlp: video_id=%s", video_id)
-            return api_track
-
-    try:
-        with YoutubeDL(dict(YDL_BASE)) as ydl:
-            info = ydl.extract_info(query, download=False)
-            if info and "entries" in info:
-                info = next((entry for entry in info["entries"] if entry), None)
-            if not info:
-                raise ValueError("No playable result was found.")
-            formats = info.get("requested_formats") or []
-            stream_url = info.get("url") or (formats[0].get("url") if formats else None)
-            if not stream_url:
-                raise ValueError("The source did not return an audio stream.")
-            title = info.get("title") or "Unknown title"
-            duration = int(info.get("duration") or 0)
-            api_track = _download_ananya_track(str(info.get("id") or ""), query, title, duration, requester_id, requester_name)
-            if api_track:
-                return api_track
-            return Track(
-                title=title,
-                url=stream_url,
-                duration=duration,
-                requester_id=requester_id,
-                requester_name=requester_name,
-                webpage_url=info.get("webpage_url") or query,
-                headers=info.get("http_headers") if isinstance(info.get("http_headers"), dict) else None,
-            )
-    except Exception as exc:
-        log.warning("yt-dlp resolution failed: %s", exc)
-        raise
 
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve a video-capable URL (up to 720p) for PyTgCalls."""
-    video_id = _youtube_video_id(query)
-    if not video_id:
-        searched_track = _resolve_search_with_apis(query, requester_id, requester_name, video=True)
-        if searched_track:
-            return searched_track
-    if video_id and ANANYA_API_KEY:
-        api_track = _download_ananya_track(
-            video_id, query, query, 0, requester_id, requester_name, video=True
-        )
-        if api_track:
-            log.info("Resolved video through Ananya API before yt-dlp: video_id=%s", video_id)
-            return api_track
-
-    options = dict(YDL_BASE)
-    options["format"] = "best[height<=720][ext=mp4]/best[height<=720]/best"
-    with YoutubeDL(options) as ydl:
-        info = ydl.extract_info(query, download=False)
-        if info and "entries" in info:
-            info = next((entry for entry in info["entries"] if entry), None)
-        if not info:
-            raise ValueError("No playable video result was found.")
-        stream_url = info.get("url")
-        if not stream_url:
-            formats = info.get("requested_formats") or []
-            stream_url = formats[0].get("url") if formats else None
-        if not stream_url:
-            raise ValueError("The source did not return a video stream.")
-        title = info.get("title") or "Unknown video"
-        duration = int(info.get("duration") or 0)
-        api_track = _download_ananya_track(str(info.get("id") or ""), query, title, duration, requester_id, requester_name, video=True)
-        if api_track:
-            return api_track
-        return Track(
-            title=title,
-            url=stream_url,
-            duration=duration,
-            requester_id=requester_id,
-            requester_name=requester_name,
-            webpage_url=info.get("webpage_url") or query,
-            is_video=True,
-            headers=info.get("http_headers") if isinstance(info.get("http_headers"), dict) else None,
-        )
+    """Resolve video requests through Ananya API only."""
+    item = _ananya_pick_track(query)
+    track = _download_ananya_track(
+        item["id"], item["url"], item["title"], item["duration"],
+        requester_id, requester_name, video=True,
+    )
+    if track is None:
+        raise RuntimeError("Ananya API could not download this video; yt-dlp fallback is disabled")
+    return track
 
 
 def _extract_mix_recommendations(data):
@@ -542,7 +510,21 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
     if not seed_id:
         raise ValueError("Current track has no YouTube recommendation seed")
 
-    recommendations = _youtube_mix_recommendations(seed_id)
+    # Use Ananya's own recommendation endpoint; do not contact YouTube directly.
+    recommendations = _ananya_api_results(
+        "/api/recommendations",
+        {"url": current.webpage_url or ("https://www.youtube.com/watch?v=" + seed_id)},
+    )
+    recommendations = [
+        {
+            "id": str(item.get("id") or _youtube_video_id(str(item.get("url") or "")) or ""),
+            "title": str(item.get("title") or ""),
+            "duration": int(item.get("duration") or 0),
+            "url": str(item.get("url") or item.get("link") or ""),
+        }
+        for item in recommendations
+    ]
+    recommendations = [item for item in recommendations if item["id"] and item["title"] and item["url"]]
     seen = set(history or [])
     seen.update({seed_id, current.webpage_url, current.url})
     candidates = [
@@ -563,39 +545,12 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
     last_error = None
     for item in candidates[:5]:
         try:
-            # Autoplay should resolve a stream URL, not download a complete
-            # MP3 through the optional media API. That full-file download made
-            # manual Skip wait far too long.
-            track = _provider_track(item["url"], 0, "Autoplay")
+            track = _download_ananya_track(
+                item["id"], item["url"], item["title"], int(item["duration"]),
+                0, "Autoplay",
+            )
             if track is None:
-                fast_options = dict(YDL_BASE)
-                fast_options.update({
-                    "socket_timeout": 7,
-                    "retries": 1,
-                    "extractor_retries": 1,
-                })
-                with YoutubeDL(fast_options) as ydl:
-                    info = ydl.extract_info(item["url"], download=False)
-                    if info and "entries" in info:
-                        info = next((entry for entry in info["entries"] if entry), None)
-                    if not info:
-                        raise ValueError("YouTube returned no playable autoplay result")
-                    stream_url = info.get("url")
-                    if not stream_url:
-                        formats = info.get("requested_formats") or []
-                        audio_formats = [fmt for fmt in formats if fmt.get("acodec") not in (None, "none")]
-                        stream_url = audio_formats[0].get("url") if audio_formats else None
-                    if not stream_url:
-                        raise ValueError("No audio stream URL in autoplay result")
-                    track = Track(
-                        title=item["title"],
-                        url=stream_url,
-                        duration=int(item["duration"]),
-                        requester_id=0,
-                        requester_name="Autoplay",
-                        webpage_url=item["url"],
-                        headers=info.get("http_headers") if isinstance(info.get("http_headers"), dict) else None,
-                    )
+                raise RuntimeError("Ananya API could not download this recommendation")
             track = replace(
                 track,
                 title=item["title"],
