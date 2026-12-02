@@ -21,6 +21,7 @@ _memory: dict[str, Any] = {
     "banned": set(),
 }
 _db = None
+_banned_cache_loaded = False
 if MONGO_DB_URI:
     try:
         _client = MongoClient(MONGO_DB_URI, serverSelectionTimeoutMS=3000)
@@ -253,30 +254,27 @@ def remove_banned_user(user_id: int) -> None:
 
 
 def get_banned_users() -> list[int]:
+    global _banned_cache_loaded
     if _db is None:
+        _banned_cache_loaded = True
         return sorted(_memory["banned"])
     try:
         users = {int(item["user_id"]) for item in _db.banned_users.find({}, {"user_id": 1})}
         with _lock:
+            _memory["banned"].clear()
             _memory["banned"].update(users)
+            _banned_cache_loaded = True
         return sorted(users)
     except (PyMongoError, KeyError, TypeError, ValueError):
         log.exception("Could not read globally banned users")
+        # Do not query MongoDB for every message if the collection is temporarily unavailable.
+        _banned_cache_loaded = True
         return sorted(_memory["banned"])
 
 
 def is_banned_user(user_id: int) -> bool:
+    global _banned_cache_loaded
     user_id = int(user_id)
-    if user_id in _memory["banned"]:
-        return True
-    if _db is None:
-        return False
-    try:
-        exists = _db.banned_users.find_one({"user_id": user_id}, {"_id": 1}) is not None
-        if exists:
-            with _lock:
-                _memory["banned"].add(user_id)
-        return exists
-    except PyMongoError:
-        log.exception("Could not check global ban for %s", user_id)
-        return False
+    if not _banned_cache_loaded:
+        get_banned_users()
+    return user_id in _memory["banned"]
