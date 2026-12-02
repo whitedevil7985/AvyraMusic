@@ -43,18 +43,20 @@ AvyraMusic is an independent project inspired by the feature set and workflows o
 
 | Feature | Details |
 |---|---|
-| 🎵 Music playback | Search and play YouTube audio with Ananya API; optional provider search |
-| 🎬 Video playback | `/vplay` and `/fvplay` using PyTgCalls MediaStream |
-| 🤖 Multi-assistant | Multiple user sessions, automatic assistant selection and retry/failover |
-| 📋 Queue manager | Add, view, remove, move, clear, shuffle, Play Now and repeat modes |
-| ⏭️ Auto next | Automatically advances the queue when a stream ends |
+| 🎵 Music playback | YouTube audio via Ananya API; optional multi-platform provider |
+| 🎬 Video and live | Video playback plus direct HLS/MPD and supported audio/video stream URLs |
+| 🤖 Multi-assistant | Multiple user sessions, load-aware assistant selection and retry/failover |
+| 📋 Queue manager | Add, view, remove, move, clear, shuffle, Play Now, per-item queue buttons and repeat modes |
+| 🗳 Community controls | Configurable member vote-skip from the Now Playing card |
 | 📩 Telegram media | Play replied audio, voice and audio documents |
 | 📢 Broadcast | Owner-only broadcast to users, served groups, or both |
-| 🌐 Platforms | Optional API adapter for Spotify, Apple Music, JioSaavn, SoundCloud and 30+ link types |
+| 🌐 Platforms | Optional API adapter for Spotify, Apple Music, JioSaavn, SoundCloud and supported link types |
 | 🎤 Lyrics | Optional provider-backed lyrics lookup |
-| 🌐 Languages | English and Hindi response translations |
-| 🛡️ Admin tools | Sudo/auth management, maintenance and group playback controls |
-| 💾 Database | MongoDB-backed settings and access lists, with process-local fallback |
+| ⚙️ Group settings | Interactive admin-mode, play-mode, language and vote-skip panel |
+| 🌍 Languages | English, Hindi, Bengali, Urdu, Spanish and French common-response packs |
+| 🛡️ Moderation | Owner/sudo global block and unblock controls |
+| 🧰 Diagnostics | Telegram latency, process/runtime and disk reports; owner restart |
+| 💾 Database | MongoDB-backed settings, access and global block lists; memory fallback |
 
 ### 🎛️ Commands
 
@@ -62,33 +64,43 @@ AvyraMusic is an independent project inspired by the feature set and workflows o
 <summary><b>🎶 Music & queue</b></summary>
 
 - `/play` — Search and play a track
-- `/fplay` — Force play (admin-only)
-- `/vplay` — Play a video track
-- `/fvplay` — Force video play (admin-only)
-- `/queue` — Show the current queue
-- `/skip` — Skip the current track
-- `/remove` — Remove a queued track
-- `/move` — Move a queued track
-- `/clear` — Clear pending tracks\n- `/shuffle` — Shuffle upcoming tracks\n- `/lyrics` — Find lyrics for a song or the current track
+- `/fplay` — Force play (admin/authorized)
+- `/vplay` and `/fvplay` — Video playback
+- `/live https://…m3u8` — Play a direct live/HLS stream URL
+- `/queue` — View queue with Play Now and Remove buttons
+- `/skip [count]` — Skip current or multiple queued tracks
+- `/remove [position]`, `/move [from] [to]`, `/clear`
+- `/shuffle` — Shuffle upcoming tracks
+- `/lyrics [query]` — Fetch provider-backed lyrics
+- `/voteskip [2-10|off]` — Configure community vote-skip
 
 </details>
 
 <details>
 <summary><b>⏯️ Playback controls</b></summary>
 
-`/pause` · `/resume` · `/stop` · `/end` · `/repeat off|track|queue` · `/seek` · `/seekback` · `/time` · `/speed` · `/volume` · `/mute` · `/unmute`
+`/pause` · `/resume` · `/stop` · `/repeat off|track|queue` · `/seek` · `/seekback` · `/time` · `/speed` · `/volume` · `/mute` · `/unmute`
 
 </details>
 
 <details>
-<summary><b>⚙️ General, owner & group</b></summary>
+<summary><b>⚙️ Group, owner and sudo</b></summary>
 
-- General: `/help`, `/id`, `/ping`, `/stats`, `/lang`
-- Owner: `/broadcast [users|groups|both]`, `/addsudo`, `/delsudo`, `/addauth`, `/delauth`, `/maintenance`, `/ac`, `/activevc`
-- Group: `/adminmode`, `/playmode`
+- Group: `/settings`, `/adminmode`, `/playmode`, `/lang en|hi|bn|ur|es|fr`, `/channelplay`, `/auth`, `/unauth`, `/authlist`
+- Owner/sudo: `/stats`, `/ac`, `/activevc`, `/broadcast [users|groups|both]`, `/gban`, `/ungban`, `/gbanlist`
+- Owner/sudo diagnostics: `/sysinfo`, `/disk`, `/health`
+- Owner only: `/addsudo`, `/delsudo`, `/maintenance`, `/restart`
 
 </details>
 
+<details>
+<summary><b>⌨️ Inline shortcuts</b></summary>
+
+Enable inline mode for the bot with `@BotFather` using `/setinline`. Then use `@YourBotUsername` in a chat to insert quick music and playback commands. Inline mode is a command shortcut; the bot still needs permission to play in the selected group's voice chat.
+
+</details>
+
+> AvyraMusic intentionally does **not** auto-end a voice chat when nobody is listening and does **not** auto-leave assistants from groups. Stopping playback disconnects the voice call only; assistant group membership is retained.
 ## 🧩 Project structure
 
 The codebase follows a feature-based Python package layout to keep the bot maintainable and easy to extend.
