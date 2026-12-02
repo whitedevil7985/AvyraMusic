@@ -178,6 +178,12 @@ def playback_chat_id(chat_id: int) -> int:
 
 def start_track(chat_id: int, track: Track) -> None:
     voice_chat_id = playback_chat_id(chat_id)
+    # Refresh local media cache age when playback starts so active tracks are not pruned.
+    try:
+        if track.url and os.path.isfile(track.url):
+            os.utime(track.url, None)
+    except OSError:
+        pass
     try:
         players.play(voice_chat_id, track)
     except Exception as exc:
