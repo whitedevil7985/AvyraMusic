@@ -428,7 +428,8 @@ def queue_action_callback(_, query):
             link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
         return
-    _, kind, position_text = query.data.split(":")
+    _, raw_kind, position_text = query.data.split(":")
+    kind = raw_kind[1:]  # qplay -> play, qremove -> remove
     position = int(position_text)
     try:
         if kind == "remove":
