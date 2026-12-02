@@ -299,7 +299,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
             keyboard_rows = [
                 [
                     InlineKeyboardButton("⏭ Skip", callback_data="avym:skip", style=ButtonStyle.PRIMARY),
-                    InlineKeyboardButton("⏹ Stop", callback_data="avym:stop", style=ButtonStyle.DANGER),
+                    InlineKeyboardButton("⏹ Stop", callback_data="avym:stop", style=ButtonStyle.SUCCESS),
                     InlineKeyboardButton("▶️ Resume" if paused else "⏸ Pause", callback_data="avym:resume" if paused else "avym:pause", style=ButtonStyle.SUCCESS if paused else ButtonStyle.PRIMARY),
                 ],
                 [
