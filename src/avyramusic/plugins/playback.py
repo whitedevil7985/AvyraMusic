@@ -159,7 +159,7 @@ def shuffle_cmd(_, message):
     send_reply(message, f"🔀 Shuffled <b>{count}</b> upcoming tracks. Current playback is unchanged.", parse_mode="html")
 
 
-@bot.on_message(filters.command("repeat") & filters.group)
+@bot.on_message(filters.command(["repeat", "loop"]) & filters.group)
 def repeat_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
         return send_reply(message, "Only group admins can change repeat mode.")
