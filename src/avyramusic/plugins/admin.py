@@ -1,5 +1,6 @@
 """Owner and group administration/settings commands."""
 from ._common import *
+from ..database.storage import add_chat_auth, remove_chat_auth, get_chat_auth
 
 def _target_user(message) -> int | None:
     if message.reply_to_message and message.reply_to_message.from_user:
@@ -92,10 +93,11 @@ def _resolve_auth_target(message) -> tuple[int, str] | None:
         return None
     raw = message.command[1].strip()
     try:
-        user_id = int(raw)
-        user = bot.get_users(user_id)
-    except ValueError:
-        user = bot.get_users(raw.lstrip('@'))
+        try:
+            lookup = int(raw)
+        except ValueError:
+            lookup = raw.lstrip('@')
+        user = bot.get_users(lookup)
     except Exception:
         return None
     if isinstance(user, (list, tuple)):
