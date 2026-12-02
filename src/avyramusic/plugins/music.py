@@ -282,7 +282,10 @@ def track_control_callback(_, query):
             return
     except Exception as exc:
         log.exception("Playback button action failed: %s", action)
-        query.answer(f"Action failed: {str(exc)[:150]}", show_alert=True)
+        try:
+            query.answer(f"Action failed: {str(exc)[:150]}", show_alert=True)
+        except Exception:
+            pass
 
 @bot.on_message(filters.command(["play", "fplay", "vplay", "fvplay", "live"]) & filters.group)
 def play_cmd(_, message):
