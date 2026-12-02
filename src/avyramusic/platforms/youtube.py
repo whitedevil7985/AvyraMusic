@@ -7,6 +7,7 @@ import re
 import random
 import tempfile
 from pathlib import Path
+from dataclasses import replace
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -563,6 +564,15 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
     for item in candidates[:20]:
         try:
             track = resolve_track(item["url"], 0, "AvyraMusic Autoplay")
+            # The stream provider may return the query URL as its title and
+            # omit duration. Keep authoritative metadata from YouTube's mix.
+            track = replace(
+                track,
+                title=item["title"],
+                duration=int(item["duration"]),
+                webpage_url=item["url"],
+                requester_name="AvyraMusic Autoplay",
+            )
             return track, item["id"]
         except Exception as exc:
             last_error = exc
