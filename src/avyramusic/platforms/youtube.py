@@ -670,6 +670,41 @@ def _youtube_mix_recommendations(video_id: str) -> list[dict]:
     raise RuntimeError(last_error or "YouTube returned no autoplay recommendations")
 
 
+def _resolve_autoplay_fallback(item: dict, identity: str) -> Track | None:
+    """Resolve a YouTube recommendation through configured providers when Ananya is down."""
+    source = str(item.get("url") or item.get("webpage_url") or "").strip()
+    title = str(item.get("title") or "Autoplay")
+    duration = int(item.get("duration") or 0)
+
+    # The AloneMusic-compatible provider is independent of Ananya and can
+    # return a direct stream URL for the same YouTube recommendation.
+    if source and multiplatform.configured():
+        try:
+            track = multiplatform.resolve_track(source, 0, "Autoplay", video=False)
+            return replace(
+                track,
+                title=title or track.title,
+                duration=duration or track.duration,
+                webpage_url=source or track.webpage_url,
+                requester_name="Autoplay",
+            )
+        except Exception as exc:
+            log.warning("Multi-platform autoplay fallback failed for %s (%s)", identity, type(exc).__name__)
+
+    # Keep the legacy MUSIC_API_URL adapter as a second independent fallback.
+    if source and MUSIC_API_URL:
+        track = _provider_track(source, 0, "Autoplay")
+        if track:
+            return replace(
+                track,
+                title=title or track.title,
+                duration=duration or track.duration,
+                webpage_url=source or track.webpage_url,
+                requester_name="Autoplay",
+            )
+    return None
+
+
 def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> tuple[Track, str]:
     """Pick and resolve one unseen YouTube mix recommendation, following FallenAPI's flow."""
     seed_id = _youtube_video_id(current.webpage_url or current.url)
@@ -728,21 +763,20 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
             )
             if track is None:
                 unavailable = _ananya_unavailable_reason()
+                fallback = _resolve_autoplay_fallback(item, item["id"])
+                if fallback:
+                    log.info(
+                        "Autoplay used alternate provider %s after Ananya failure",
+                        item["id"],
+                    )
+                    return fallback, item["id"]
                 if unavailable:
-                    # Further candidate downloads would hit the same unavailable API.
-                    if MUSIC_API_URL:
-                        fallback = _provider_track(item["url"], 0, "Autoplay")
-                        if fallback:
-                            fallback = replace(
-                                fallback,
-                                title=item["title"],
-                                duration=int(item["duration"]),
-                                webpage_url=item["url"],
-                                requester_name="Autoplay",
-                            )
-                            log.info("Autoplay used MUSIC_API_URL fallback after Ananya outage")
-                            return fallback, item["id"]
-                    raise RuntimeError(f"Ananya download service is temporarily unavailable ({unavailable})")
+                    last_error = RuntimeError(
+                        f"Ananya unavailable ({unavailable}); alternate providers could not resolve this track"
+                    )
+                    # Do not hammer Ananya during its cooldown. Continue to the
+                    # next recommendation so a healthy alternate provider can play it.
+                    continue
                 raise RuntimeError("Ananya API could not download this recommendation")
             track = replace(
                 track,
@@ -756,5 +790,9 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
             last_error = exc
             log.warning("Autoplay candidate failed (%s): %s", item["id"], type(exc).__name__)
             if _ananya_unavailable_reason():
-                break
+                fallback = _resolve_autoplay_fallback(item, item["id"])
+                if fallback:
+                    log.info("Autoplay used alternate provider %s after Ananya outage", item["id"])
+                    return fallback, item["id"]
+                continue
     raise RuntimeError(f"No playable autoplay recommendation was found: {last_error or 'empty mix'}")
