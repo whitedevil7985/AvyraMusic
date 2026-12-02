@@ -112,7 +112,7 @@ _autoplay_workers: set[int] = set()
 _autoplay_workers_lock = threading.Lock()
 
 
-def _autoplay_worker(chat_id: int, finished_track: Track) -> None:
+def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -> None:
     history_key = f"autoplay_history:{chat_id}"
     try:
         history = get_setting(history_key, [])
@@ -129,6 +129,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track) -> None:
             if current is not None or pending:
                 cleanup_track(next_track)
                 return
+            players.leave(chat_id)
             start_track(chat_id, next_track)
             queues.set_current(chat_id, next_track)
             history.append(recommendation_id)
@@ -149,21 +150,21 @@ def _autoplay_worker(chat_id: int, finished_track: Track) -> None:
             _autoplay_workers.discard(chat_id)
 
 
-def _start_autoplay(chat_id: int, finished_track: Track) -> bool:
+def _start_autoplay(chat_id: int, finished_track: Track, status_message=None) -> bool:
     with _autoplay_workers_lock:
         if chat_id in _autoplay_workers:
             return False
         _autoplay_workers.add(chat_id)
     threading.Thread(
         target=_autoplay_worker,
-        args=(chat_id, finished_track),
+        args=(chat_id, finished_track, status_message),
         name=f"avyra-autoplay-{chat_id}",
         daemon=True,
     ).start()
     return True
 
 
-def handle_stream_end(chat_id: int) -> None:
+def handle_stream_end(chat_id: int, status_message=None) -> None:
     """Advance queued tracks, then use FallenAPI-style YouTube mix autoplay."""
     with queues.lock(chat_id):
         current = queues.current(chat_id)
@@ -179,7 +180,7 @@ def handle_stream_end(chat_id: int) -> None:
             if next_track is None:
                 queues.set_current(chat_id, None)
                 if current and get_setting(f"autoplay:{chat_id}", False):
-                    if _start_autoplay(chat_id, current):
+                    if _start_autoplay(chat_id, current, status_message):
                         log.info("Queue empty; starting recommendation autoplay for chat %s", chat_id)
                         return
                 try:
