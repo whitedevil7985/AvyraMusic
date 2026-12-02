@@ -6,6 +6,7 @@ import threading
 
 from pyrogram import Client, filters
 from pyrogram.enums import ChatMemberStatus, ParseMode
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LinkPreviewOptions
 from pytgcalls import idle
 
 from .. import __version__
@@ -138,7 +139,26 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
         log.info("Autoplay started %s in chat %s", next_track.title, chat_id)
         if status_message is not None:
             try:
-                status_message.edit_text("🎵 <b>Now Playing</b>\n\n<b>Title:</b> " + html.escape(next_track.title) + "\n<b>Duration:</b> " + (format_timestamp(next_track.duration) if next_track.duration else "LIVE") + "\n<b>Requested by:</b> <b>AvyraMusic Autoplay</b>", parse_mode=ParseMode.HTML)
+                title = html.escape(next_track.title)
+                if next_track.webpage_url:
+                    title = '<a href="' + html.escape(next_track.webpage_url, quote=True) + '">' + title + '</a>'
+                duration = format_timestamp(next_track.duration) if next_track.duration else "LIVE"
+                autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
+                paused = bool(get_setting(f"paused:{chat_id}", False))
+                keyboard = InlineKeyboardMarkup([
+                    [InlineKeyboardButton("⏭", callback_data="avym:skip"), InlineKeyboardButton("⏹", callback_data="avym:stop"), InlineKeyboardButton("▶️" if paused else "⏸", callback_data="avym:resume" if paused else "avym:pause")],
+                    [InlineKeyboardButton("➕", callback_data="avym:queue"), InlineKeyboardButton("Close", callback_data="avym:close")],
+                    [InlineKeyboardButton("🔴 AUTOPLAY: ON" if autoplay else "🔴 AUTOPLAY: OFF", callback_data="avym:autoplay")],
+                ])
+                status_message.edit_text(
+                    "🎵 <b>Started streaming</b>\n\n"
+                    f"<b>Title:</b> {title}\n\n"
+                    f"<b>Duration:</b> {duration} min\n"
+                    "<b>Requested by:</b> <b>AvyraMusic Autoplay</b>",
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=keyboard,
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
+                )
             except Exception:
                 log.exception("Could not update autoplay status message in chat %s", chat_id)
     except Exception as exc:
