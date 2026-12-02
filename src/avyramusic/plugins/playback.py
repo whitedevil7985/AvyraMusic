@@ -112,18 +112,6 @@ def stop_cmd(_, message):
     except Exception as exc:
         send_reply(message, f"Stop failed: <code>{html.escape(str(exc)[:250])}</code>", parse_mode="html")
 
-@bot.on_message(filters.command("loop") & filters.group)
-def loop_cmd(_, message):
-    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
-        return send_reply(message, "Only group admins can change loop mode.")
-    value = message.command[1].lower() if len(message.command) > 1 else "on"
-    if value not in ("on", "off"):
-        return send_reply(message, "Usage: /loop on|off")
-    enabled = value == "on"
-    set_setting(f"loop:{message.chat.id}", enabled)
-    send_reply(message, f"🔁 Loop mode: <b>{'ON' if enabled else 'OFF'}</b>", parse_mode="html")
-
-
 @bot.on_message(filters.command("volume") & filters.group)
 def volume_cmd(_, message):
     if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
@@ -158,3 +146,38 @@ def unmute_cmd(_, message):
         send_reply(message, "🔊 Playback unmuted.")
     except Exception as exc:
         send_reply(message, f"Unmute failed: <code>{html.escape(str(exc)[:200])}</code>", parse_mode="html")
+
+
+@bot.on_message(filters.command("shuffle") & filters.group)
+def shuffle_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can shuffle the queue.")
+    current, pending = queues.snapshot(message.chat.id)
+    if len(pending) < 2:
+        return send_reply(message, "Add at least two upcoming tracks before shuffling.")
+    count = queues.shuffle_pending(message.chat.id)
+    send_reply(message, f"🔀 Shuffled <b>{count}</b> upcoming tracks. Current playback is unchanged.", parse_mode="html")
+
+
+@bot.on_message(filters.command("repeat") & filters.group)
+def repeat_cmd(_, message):
+    if not message.from_user or not is_admin(bot, message.chat.id, message.from_user.id):
+        return send_reply(message, "Only group admins can change repeat mode.")
+    value = message.command[1].lower() if len(message.command) > 1 else "status"
+    aliases = {
+        "off": "off", "0": "off", "disable": "off", "none": "off",
+        "track": "track", "one": "track", "1": "track", "on": "track", "enable": "track",
+        "queue": "queue", "all": "queue",
+    }
+    if value != "status":
+        mode = aliases.get(value)
+        if mode is None:
+            return send_reply(message, "Usage: /repeat off|track|queue")
+        set_setting(f"repeat:{message.chat.id}", mode)
+        set_setting(f"loop:{message.chat.id}", mode == "track")
+    else:
+        mode = get_setting(f"repeat:{message.chat.id}", "off")
+        if mode == "off" and get_setting(f"loop:{message.chat.id}", False):
+            mode = "track"
+    labels = {"off": "OFF", "track": "ONE TRACK", "queue": "ENTIRE QUEUE"}
+    send_reply(message, f"🔁 Repeat mode: <b>{labels.get(mode, 'OFF')}</b>", parse_mode="html")
