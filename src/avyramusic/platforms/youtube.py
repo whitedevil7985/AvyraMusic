@@ -6,6 +6,8 @@ import mimetypes
 import re
 import random
 import tempfile
+import threading
+import time
 from pathlib import Path
 from dataclasses import replace
 from urllib.parse import parse_qs, urlparse
@@ -18,6 +20,27 @@ from . import multiplatform
 from ..core.queue import Track
 
 log = logging.getLogger("avyramusic.downloader")
+
+# Avoid repeating slow requests while Ananya is returning server errors.
+_ANANYA_COOLDOWN_SECONDS = 45
+_ananya_cooldown_until = 0.0
+_ananya_cooldown_reason = ""
+_ananya_cooldown_lock = threading.Lock()
+
+
+def _mark_ananya_unavailable(reason: str, seconds: int = _ANANYA_COOLDOWN_SECONDS) -> None:
+    global _ananya_cooldown_until, _ananya_cooldown_reason
+    with _ananya_cooldown_lock:
+        _ananya_cooldown_until = time.monotonic() + max(1, seconds)
+        _ananya_cooldown_reason = reason
+
+
+def _ananya_unavailable_reason() -> str:
+    with _ananya_cooldown_lock:
+        remaining = _ananya_cooldown_until - time.monotonic()
+        if remaining <= 0:
+            return ""
+        return f"{_ananya_cooldown_reason}; retry in {int(remaining + 0.999)}s"
 
 YDL_BASE = {
     "format": "bestaudio/best",
@@ -151,6 +174,10 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
     """Fetch media using Ananya's /download response (stream_url or direct media)."""
     if not video_id:
         return None
+    unavailable = _ananya_unavailable_reason()
+    if unavailable:
+        log.warning("Skipping Ananya download for %s; API is temporarily unavailable (%s)", video_id, unavailable)
+        return None
     media_type = "video" if video else "audio"
     suffix = ".mp4" if video else ".mp3"
     directory = tempfile.mkdtemp(prefix="avyramusic-ananya-")
@@ -161,8 +188,10 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
         response = requests.get(
             ANANYA_API_URL + "/download",
             params={"url": video_id, "type": media_type, "api_key": ANANYA_API_KEY},
-            timeout=(10, 60),
+            timeout=(4, 12),
         )
+        if response.status_code >= 500:
+            _mark_ananya_unavailable(f"HTTP {response.status_code}")
         response.raise_for_status()
         content_type = (response.headers.get("Content-Type") or "").lower()
         stream_url = None
@@ -190,7 +219,7 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
                         output.write(chunk)
         response.close()
         if stream_url:
-            with requests.get(stream_url, stream=True, timeout=(10, 300)) as media:
+            with requests.get(stream_url, stream=True, timeout=(5, 90)) as media:
                 media.raise_for_status()
                 with open(target, "wb") as output:
                     for chunk in media.iter_content(chunk_size=262144):
@@ -210,6 +239,11 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
             is_video=video,
         )
     except (requests.RequestException, OSError, RuntimeError) as exc:
+        status_code = getattr(response, "status_code", None)
+        if status_code and status_code >= 500:
+            _mark_ananya_unavailable(f"HTTP {status_code}")
+        elif isinstance(exc, requests.Timeout):
+            _mark_ananya_unavailable("request timed out", seconds=30)
         log.error("Ananya %s download failed for %s: %s", media_type, video_id, str(exc)[:300])
         return None
     finally:
@@ -618,6 +652,22 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
                 0, "Autoplay",
             )
             if track is None:
+                unavailable = _ananya_unavailable_reason()
+                if unavailable:
+                    # Further candidate downloads would hit the same unavailable API.
+                    if MUSIC_API_URL:
+                        fallback = _provider_track(item["url"], 0, "Autoplay")
+                        if fallback:
+                            fallback = replace(
+                                fallback,
+                                title=item["title"],
+                                duration=int(item["duration"]),
+                                webpage_url=item["url"],
+                                requester_name="Autoplay",
+                            )
+                            log.info("Autoplay used MUSIC_API_URL fallback after Ananya outage")
+                            return fallback, item["id"]
+                    raise RuntimeError(f"Ananya download service is temporarily unavailable ({unavailable})")
                 raise RuntimeError("Ananya API could not download this recommendation")
             track = replace(
                 track,
@@ -630,4 +680,6 @@ def resolve_autoplay_track(current: Track, history: list[str] | None = None) -> 
         except Exception as exc:
             last_error = exc
             log.warning("Autoplay candidate failed (%s): %s", item["id"], type(exc).__name__)
+            if _ananya_unavailable_reason():
+                break
     raise RuntimeError(f"No playable autoplay recommendation was found: {last_error or 'empty mix'}")
