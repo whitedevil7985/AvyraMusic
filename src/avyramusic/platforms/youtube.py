@@ -406,28 +406,13 @@ def _resolve_search_with_apis(query: str, requester_id: int, requester_name: str
 
 
 def resolve_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve and download every music request through the Ananya API only."""
-    item = _ananya_pick_track(query)
-    track = _download_ananya_track(
-        item["id"], item["url"], item["title"], item["duration"],
-        requester_id, requester_name,
-    )
-    if track is None:
-        raise RuntimeError("Ananya API could not download this track; yt-dlp fallback is disabled")
-    log.info("Resolved music through Ananya API: %s", item["id"])
-    return track
+    """Resolve metadata, then download audio using Ananya's /download API."""
+    return _resolve_ananya_track(query, requester_id, requester_name)
 
 
 def resolve_video_track(query: str, requester_id: int, requester_name: str) -> Track:
-    """Resolve video requests through Ananya API only."""
-    item = _ananya_pick_track(query)
-    track = _download_ananya_track(
-        item["id"], item["url"], item["title"], item["duration"],
-        requester_id, requester_name, video=True,
-    )
-    if track is None:
-        raise RuntimeError("Ananya API could not download this video; yt-dlp fallback is disabled")
-    return track
+    """Resolve metadata, then download video using Ananya's /download API."""
+    return _resolve_ananya_track(query, requester_id, requester_name, video=True)
 
 
 def _extract_mix_recommendations(data):
