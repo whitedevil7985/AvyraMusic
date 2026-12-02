@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import requests
 
@@ -227,3 +227,18 @@ def mix(query: str, limit: int = 15) -> list[dict[str, Any]]:
     data = _mapping(_request("/api/mix", {"query": query, "limit": max(1, min(int(limit), 30))}, timeout=(5, 18)))
     result = data.get("tracks") or data.get("result") or data.get("items") or []
     return [item for item in result if isinstance(item, dict)] if isinstance(result, list) else []
+
+def is_playlist_url(value: str) -> bool:
+    value = (value or "").strip()
+    if not is_supported_url(value):
+        return False
+    parsed = urlparse(value)
+    query = parse_qs(parsed.query)
+    path = parsed.path.lower()
+    return (
+        "playlist" in path
+        or "/album/" in path
+        or "/artist/" in path
+        or "list" in query
+        or ("jiosaavn.com" in (parsed.hostname or "") and any(token in path for token in ("/featured/", "/album/", "/artist/")))
+    )
