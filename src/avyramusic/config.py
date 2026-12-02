@@ -38,6 +38,8 @@ if YOUTUBE_COOKIES_CONTENT:
     YOUTUBE_COOKIES = cookie_file.name
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 START_IMAGE = os.getenv("START_IMAGE", "").strip() or "https://files.catbox.moe/qri2mb.jpg"
+UPDATES_CHANNEL = os.getenv("UPDATES_CHANNEL", "https://t.me/AvyraUpdates").strip()
+SUPPORT_GROUP = os.getenv("SUPPORT_GROUP", "https://t.me/AvyraNetwork").strip()
 
 if not API_ID or not API_HASH or not BOT_TOKEN:
     raise RuntimeError("API_ID, API_HASH and BOT_TOKEN are required. Check your environment variables.")
