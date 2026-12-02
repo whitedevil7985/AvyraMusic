@@ -167,19 +167,29 @@ def _invite_assistants_if_needed(chat_id: int) -> int:
             )
     return joined
 
-def start_track(chat_id: int, track: Track) -> None:
+def playback_chat_id(chat_id: int) -> int:
+    """Return the voice-chat target configured for a group, if any."""
+    target = get_setting(f"channelplay:{chat_id}", None)
     try:
-        players.play(chat_id, track)
+        return int(target) if target else int(chat_id)
+    except (TypeError, ValueError):
+        return int(chat_id)
+
+
+def start_track(chat_id: int, track: Track) -> None:
+    voice_chat_id = playback_chat_id(chat_id)
+    try:
+        players.play(voice_chat_id, track)
     except Exception as exc:
         if "CHANNEL_INVALID" not in str(exc).upper():
             raise
-        log.warning("Assistant cannot access chat %s; attempting self-join via bot invite link", chat_id)
-        joined = _invite_assistants_if_needed(chat_id)
+        log.warning("Assistant cannot access voice chat %s; attempting self-join via bot invite link", voice_chat_id)
+        joined = _invite_assistants_if_needed(voice_chat_id)
         if joined:
-            log.info("Auto-joined %s assistant account(s) to chat %s; retrying playback", joined, chat_id)
+            log.info("Auto-joined %s assistant account(s) to voice chat %s; retrying playback", joined, voice_chat_id)
         else:
-            log.warning("No assistant joined chat %s; retrying playback once to capture the actual Telegram error", chat_id)
-        players.play(chat_id, track)
+            log.warning("No assistant joined voice chat %s; retrying playback once to capture the actual Telegram error", voice_chat_id)
+        players.play(voice_chat_id, track)
     
 
 def notify_track_started(chat_id: int, track: Track, chat_title: str | None = None) -> None:
@@ -190,7 +200,7 @@ def notify_track_started(chat_id: int, track: Track, chat_title: str | None = No
         if not chat_title:
             chat = bot.get_chat(chat_id)
             chat_title = getattr(chat, "title", None) or str(chat_id)
-        assistant = players.assistant_label(chat_id) or "Unknown assistant"
+        assistant = players.assistant_label(playback_chat_id(chat_id)) or "Unknown assistant"
         media_type = "VIDEO" if track.is_video else "AUDIO"
         requester = html.escape(track.requester_name or "Unknown")
         message = (
@@ -240,7 +250,7 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
             if current is not None or pending:
                 cleanup_track(next_track)
                 return
-            players.leave(chat_id)
+            players.leave(playback_chat_id(chat_id))
             start_track(chat_id, next_track)
             queues.set_current(chat_id, next_track)
             history.append(recommendation_id)
@@ -326,6 +336,9 @@ def _start_autoplay(chat_id: int, finished_track: Track, status_message=None) ->
 
 def handle_stream_end(chat_id: int, status_message=None) -> None:
     """Advance queued tracks, then use FallenAPI-style YouTube mix autoplay."""
+    source_group_id = get_setting(f"channelplay_source:{chat_id}", None)
+    if source_group_id:
+        chat_id = int(source_group_id)
     with queues.lock(chat_id):
         current = queues.current(chat_id)
         repeat_mode = str(get_setting(f"repeat:{chat_id}", "off") or "off").lower()
