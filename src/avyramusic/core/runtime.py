@@ -328,13 +328,19 @@ def handle_stream_end(chat_id: int, status_message=None) -> None:
     """Advance queued tracks, then use FallenAPI-style YouTube mix autoplay."""
     with queues.lock(chat_id):
         current = queues.current(chat_id)
-        if current and get_setting(f"loop:{chat_id}", False):
+        repeat_mode = str(get_setting(f"repeat:{chat_id}", "off") or "off").lower()
+        legacy_loop = bool(get_setting(f"loop:{chat_id}", False))
+        if current and (repeat_mode == "track" or legacy_loop):
             try:
                 start_track(chat_id, current)
                 return
             except Exception:
-                log.exception("Loop replay failed in chat %s", chat_id)
-        cleanup_track(current)
+                log.exception("Track repeat failed in chat %s", chat_id)
+        if current and repeat_mode == "queue":
+            # Put the completed song at the back; queued tracks retain their order.
+            queues.add(chat_id, current)
+        else:
+            cleanup_track(current)
         while True:
             next_track = queues.promote_next(chat_id)
             if next_track is None:
