@@ -43,14 +43,14 @@ AvyraMusic is an independent project inspired by the feature set and workflows o
 
 | Feature | Details |
 |---|---|
-| 🎵 Music playback | Search and play YouTube audio with `/play` |
+| 🎵 Music playback | Search and play YouTube audio with Ananya API; optional provider search |
 | 🎬 Video playback | `/vplay` and `/fvplay` using PyTgCalls MediaStream |
 | 🤖 Multi-assistant | Multiple user sessions, automatic assistant selection and retry/failover |
-| 📋 Queue manager | Add, view, remove, move, clear and skip tracks |
+| 📋 Queue manager | Add, view, remove, move, clear, shuffle, Play Now and repeat modes |
 | ⏭️ Auto next | Automatically advances the queue when a stream ends |
 | 📩 Telegram media | Play replied audio, voice and audio documents |
-| 📢 Broadcast | Owner-only broadcast to users who have started the bot |
-| 🌐 Languages | English and Hindi response translations |
+| 📢 Broadcast | Owner-only broadcast to users, served groups, or both |
+| 🌐 Platforms | Optional API adapter for Spotify, Apple Music, JioSaavn, SoundCloud and 30+ link types |\n| 🎤 Lyrics | Optional provider-backed lyrics lookup |\n| 🌐 Languages | English and Hindi response translations |
 | 🛡️ Admin tools | Sudo/auth management, maintenance and group playback controls |
 | 💾 Database | MongoDB-backed settings and access lists, with process-local fallback |
 
@@ -67,14 +67,14 @@ AvyraMusic is an independent project inspired by the feature set and workflows o
 - `/skip` — Skip the current track
 - `/remove` — Remove a queued track
 - `/move` — Move a queued track
-- `/clear` — Clear pending tracks
+- `/clear` — Clear pending tracks\n- `/shuffle` — Shuffle upcoming tracks\n- `/lyrics` — Find lyrics for a song or the current track
 
 </details>
 
 <details>
 <summary><b>⏯️ Playback controls</b></summary>
 
-`/pause` · `/resume` · `/stop` · `/end` · `/loop` · `/seek` · `/seekback` · `/time` · `/speed` · `/volume` · `/mute` · `/unmute`
+`/pause` · `/resume` · `/stop` · `/end` · `/repeat off|track|queue` · `/seek` · `/seekback` · `/time` · `/speed` · `/volume` · `/mute` · `/unmute`
 
 </details>
 
@@ -82,7 +82,7 @@ AvyraMusic is an independent project inspired by the feature set and workflows o
 <summary><b>⚙️ General, owner & group</b></summary>
 
 - General: `/help`, `/id`, `/ping`, `/stats`, `/lang`
-- Owner: `/broadcast`, `/addsudo`, `/delsudo`, `/addauth`, `/delauth`, `/maintenance`
+- Owner: `/broadcast [users|groups|both]`, `/addsudo`, `/delsudo`, `/addauth`, `/delauth`, `/maintenance`, `/ac`, `/activevc`
 - Group: `/adminmode`, `/playmode`
 
 </details>
@@ -134,7 +134,7 @@ Copy `.env.example` to `.env` and configure the variables:
 | `LOGGER_ID` | Optional Telegram group/channel ID for bot and assistant startup notifications |
 | `SESSION`, `SESSION1`, `SESSION2`, ... | One assistant user session per variable |
 | `MONGO_DB_URI`, `DB_NAME` | Optional MongoDB connection and database |
-| `ANANYA_API_URL`, `ANANYA_API_KEY` | Optional Ananya API for MP3 audio and MP4 video downloads; key required to enable it |
+| `ANANYA_API_URL`, `ANANYA_API_KEY` | Ananya API for YouTube audio/video downloads |\n| `MULTIPLATFORM_API_URL`, `MULTIPLATFORM_API_KEY` | Optional AloneMusic-compatible API for supported non-YouTube links, playlists and lyrics |
 | `MUSIC_API_URL` | Optional direct-stream provider, tried before yt-dlp |
 | `YOUTUBE_COOKIES` | Optional YouTube cookies file path for VPS/local deployments |\n| `YOUTUBE_COOKIES_CONTENT` | Optional Netscape-format YouTube cookies content for Heroku Config Vars; keep private and rotate if exposed |
 | `LOG_LEVEL` | Logging verbosity |
