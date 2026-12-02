@@ -1,4 +1,4 @@
-"""English/Hindi response localization for AvyraMusic."""
+"""English, Hindi, Bengali, Urdu, Spanish and French common-response localization."""
 from __future__ import annotations
 
 
