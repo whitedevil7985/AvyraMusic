@@ -32,7 +32,7 @@ PLATFORM_PATTERNS = {
     "gaana": r"gaana\.com",
     "resso": r"resso\.(?:com|link)",
     "bilibili": r"(?:bilibili\.com|b23\.tv)",
-    "pinterest": r"(?:pinterest\.com|pin\.it)",
+    "pinterest": r"pinterest\.com|pin\.it",
     "terabox": r"(?:terabox|1024tera)",
     "dailymotion": r"(?:dailymotion\.com|dai\.ly)",
     "tidal": r"tidal\.com",
@@ -55,8 +55,10 @@ PLATFORM_PATTERNS = {
     "coub": r"coub\.com",
 }
 
+
 def configured() -> bool:
     return bool(MULTIPLATFORM_API_URL)
+
 
 def detect_platform(value: str) -> str:
     value = (value or "").strip()
@@ -65,15 +67,25 @@ def detect_platform(value: str) -> str:
             return name
     return "generic"
 
+
 def is_supported_url(value: str) -> bool:
     parsed = urlparse((value or "").strip())
-    return (value.strip().lower().startswith("spotify:") or (parsed.scheme in ("http", "https") and bool(parsed.netloc) and detect_platform(value) != "generic"))
+    return (
+        value.strip().lower().startswith("spotify:")
+        or (
+            parsed.scheme in ("http", "https")
+            and bool(parsed.netloc)
+            and detect_platform(value) != "generic"
+        )
+    )
+
 
 def _params(extra: dict[str, Any] | None = None) -> dict[str, Any]:
     result = dict(extra or {})
     if MULTIPLATFORM_API_KEY:
         result["api_key"] = MULTIPLATFORM_API_KEY
     return result
+
 
 def _request(path: str, params: dict[str, Any], timeout: tuple[int, int] = (5, 18)) -> Any:
     if not configured():
@@ -89,6 +101,7 @@ def _request(path: str, params: dict[str, Any], timeout: tuple[int, int] = (5, 1
         return response.json()
     except ValueError:
         return None
+
 
 def _mapping(data: Any) -> dict[str, Any]:
     if isinstance(data, dict):
@@ -107,6 +120,7 @@ def _mapping(data: Any) -> dict[str, Any]:
         return next((item for item in data if isinstance(item, dict)), {})
     return {}
 
+
 def _duration_seconds(value: Any) -> int:
     if isinstance(value, (int, float)):
         return max(0, int(value))
@@ -120,36 +134,62 @@ def _duration_seconds(value: Any) -> int:
     except ValueError:
         return 0
 
+
+def _same_provider_origin(candidate: str) -> bool:
+    """Only attach the provider API key to URLs on the configured API origin."""
+    try:
+        target = urlparse(candidate)
+        base = urlparse(MULTIPLATFORM_API_URL)
+        if target.username or target.password or not target.hostname or not base.hostname:
+            return False
+
+        target_scheme = target.scheme.lower()
+        base_scheme = base.scheme.lower()
+        if target_scheme != base_scheme or target.hostname.lower() != base.hostname.lower():
+            return False
+
+        target_port = target.port or (443 if target_scheme == "https" else 80)
+        base_port = base.port or (443 if base_scheme == "https" else 80)
+        return target_port == base_port
+    except ValueError:
+        return False
+
+
 def stream_url(source: str, media_type: str = "audio", quality: int = 720) -> str:
     source = str(source or "").strip()
     if not source:
         raise ValueError("Multi-platform API did not return a media source.")
+
     if source.startswith("/"):
         url = MULTIPLATFORM_API_URL + source
-        if MULTIPLATFORM_API_KEY and "api_key=" not in url:
+        if MULTIPLATFORM_API_KEY and "api_key" not in parse_qs(urlparse(url).query):
             url += ("&" if "?" in url else "?") + "api_key=" + quote(MULTIPLATFORM_API_KEY)
         return url
+
     parsed = urlparse(source)
     if parsed.scheme in ("http", "https"):
-        if source.startswith(MULTIPLATFORM_API_URL):
-            if MULTIPLATFORM_API_KEY and "api_key=" not in source:
+        if _same_provider_origin(source):
+            if MULTIPLATFORM_API_KEY and "api_key" not in parse_qs(parsed.query):
                 source += ("&" if "?" in source else "?") + "api_key=" + quote(MULTIPLATFORM_API_KEY)
             return source
         if parsed.path.lower().endswith((".mp3", ".m4a", ".mp4", ".ogg", ".wav", ".flac", ".opus", ".m3u8")):
             return source
         return MULTIPLATFORM_API_URL + "/download?" + (
-            "query=" + quote(source, safe="") +
-            "&dl_type=" + media_type +
-            ("&api_key=" + quote(MULTIPLATFORM_API_KEY) if MULTIPLATFORM_API_KEY else f"&quality={quality}")
+            "query=" + quote(source, safe="")
+            + "&dl_type=" + media_type
+            + ("&api_key=" + quote(MULTIPLATFORM_API_KEY) if MULTIPLATFORM_API_KEY else f"&quality={quality}")
         )
+
     if re.fullmatch(r"[A-Za-z0-9_-]{11}", source) and MULTIPLATFORM_API_KEY:
         extension = "mp4" if media_type == "video" else "mp3"
         return f"{MULTIPLATFORM_API_URL}/downloads/{quote(MULTIPLATFORM_API_KEY, safe='')}/{source}.{extension}"
+
     return MULTIPLATFORM_API_URL + "/download?" + (
-        "query=" + quote(source, safe="") +
-        "&dl_type=" + media_type +
-        ("&api_key=" + quote(MULTIPLATFORM_API_KEY) if MULTIPLATFORM_API_KEY else f"&quality={quality}")
+        "query=" + quote(source, safe="")
+        + "&dl_type=" + media_type
+        + ("&api_key=" + quote(MULTIPLATFORM_API_KEY) if MULTIPLATFORM_API_KEY else f"&quality={quality}")
     )
+
 
 def resolve_track(source: str, requester_id: int, requester_name: str, video: bool = False) -> Track:
     if not configured():
@@ -200,6 +240,7 @@ def resolve_track(source: str, requester_id: int, requester_name: str, video: bo
         is_video=video,
     )
 
+
 def playlist_tracks(url: str, limit: int = 20) -> list[dict[str, str]]:
     if not configured():
         raise RuntimeError("Set MULTIPLATFORM_API_URL to enable playlist support.")
@@ -224,10 +265,12 @@ def playlist_tracks(url: str, limit: int = 20) -> list[dict[str, str]]:
             tracks.append({"title": title or link, "link": link})
     return tracks
 
+
 def lyrics(query: str) -> dict[str, Any]:
     if not configured():
         raise RuntimeError("Set MULTIPLATFORM_API_URL to enable lyrics.")
     return _mapping(_request("/api/lyrics", {"q": query}, timeout=(4, 12)))
+
 
 def mix(query: str, limit: int = 15) -> list[dict[str, Any]]:
     if not configured():
@@ -235,6 +278,7 @@ def mix(query: str, limit: int = 15) -> list[dict[str, Any]]:
     data = _mapping(_request("/api/mix", {"query": query, "limit": max(1, min(int(limit), 30))}, timeout=(5, 18)))
     result = data.get("tracks") or data.get("result") or data.get("items") or []
     return [item for item in result if isinstance(item, dict)] if isinstance(result, list) else []
+
 
 def is_playlist_url(value: str) -> bool:
     value = (value or "").strip()
