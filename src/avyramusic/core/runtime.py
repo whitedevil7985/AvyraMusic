@@ -137,44 +137,50 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
             set_setting(history_key, history[-50:])
         notify_track_started(chat_id, next_track)
         log.info("Autoplay started %s in chat %s", next_track.title, chat_id)
-        if status_message is not None:
-            try:
-                # Keep autoplay's edited message identical to the /play card.
-                title = html.escape(next_track.title)
-                if next_track.webpage_url:
-                    title = f'<a href="{html.escape(next_track.webpage_url, quote=True)}">{title}</a>'
-                seconds = max(0, int(next_track.duration or 0))
-                if seconds:
-                    minutes, secs = divmod(seconds, 60)
-                    hours, minutes = divmod(minutes, 60)
-                    duration = f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
-                else:
-                    duration = "LIVE"
-                autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
-                paused = bool(get_setting(f"paused:{chat_id}", False))
-                keyboard = InlineKeyboardMarkup([
-                    [
-                        InlineKeyboardButton("⏭", callback_data="avym:skip"),
-                        InlineKeyboardButton("⏹", callback_data="avym:stop"),
-                        InlineKeyboardButton("▶️" if paused else "⏸", callback_data="avym:resume" if paused else "avym:pause"),
-                    ],
-                    [
-                        InlineKeyboardButton("➕", callback_data="avym:queue"),
-                        InlineKeyboardButton("Close", callback_data="avym:close"),
-                    ],
-                    [InlineKeyboardButton(f"🔴 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay")],
-                ])
-                status_message.edit_text(
-                    "🎵 <b>Started streaming</b>\\n\\n"
-                    f"<b>Title:</b> {title}\\n\\n"
-                    f"<b>Duration:</b> {duration} min\\n"
-                    "<b>Requested by:</b> <b>Autoplay</b>",
-                    parse_mode=ParseMode.HTML,
-                    reply_markup=keyboard,
-                    link_preview_options=LinkPreviewOptions(is_disabled=True),
-                )
-            except Exception:
-                log.exception("Could not update autoplay status message in chat %s", chat_id)
+        # Send a fresh Now Playing card for every autoplay track instead
+        # of editing the previous track's card.
+        try:
+            title = html.escape(next_track.title)
+            if next_track.webpage_url:
+                title = f'<a href="{html.escape(next_track.webpage_url, quote=True)}">{title}</a>'
+            seconds = max(0, int(next_track.duration or 0))
+            if seconds:
+                minutes, secs = divmod(seconds, 60)
+                hours, minutes = divmod(minutes, 60)
+                duration = f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+            else:
+                duration = "LIVE"
+            autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
+            paused = bool(get_setting(f"paused:{chat_id}", False))
+            keyboard = InlineKeyboardMarkup([
+                [
+                    InlineKeyboardButton("⏭", callback_data="avym:skip"),
+                    InlineKeyboardButton("⏹", callback_data="avym:stop"),
+                    InlineKeyboardButton("▶️" if paused else "⏸", callback_data="avym:resume" if paused else "avym:pause"),
+                ],
+                [
+                    InlineKeyboardButton("➕", callback_data="avym:queue"),
+                    InlineKeyboardButton("Close", callback_data="avym:close"),
+                ],
+                [InlineKeyboardButton(f"🔴 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay")],
+            ])
+            if status_message is not None:
+                try:
+                    status_message.delete()
+                except Exception:
+                    log.debug("Could not delete autoplay loading message in chat %s", chat_id)
+            bot.send_message(
+                chat_id,
+                "🎵 <b>Started streaming</b>\\n\\n"
+                f"<b>Title:</b> {title}\\n\\n"
+                f"<b>Duration:</b> {duration} min\\n"
+                "<b>Requested by:</b> <b>Autoplay</b>",
+                parse_mode=ParseMode.HTML,
+                reply_markup=keyboard,
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+        except Exception:
+            log.exception("Could not send autoplay Now Playing card in chat %s", chat_id)
     except Exception as exc:
         log.exception("Autoplay failed for chat %s", chat_id)
         if status_message is not None:
