@@ -1,4 +1,5 @@
 import os
+import tempfile
 from dotenv import load_dotenv
 
 from .utils.env import load_assistant_sessions
@@ -21,6 +22,17 @@ MUSIC_API_URL = os.getenv("MUSIC_API_URL", "").strip()
 ANANYA_API_URL = os.getenv("ANANYA_API_URL", "https://ananyaxmusic-h-2fcc6ccbfb4f.herokuapp.com").strip().rstrip("/")
 ANANYA_API_KEY = os.getenv("ANANYA_API_KEY", "").strip()
 YOUTUBE_COOKIES = os.getenv("YOUTUBE_COOKIES", "").strip()
+YOUTUBE_COOKIES_CONTENT = os.getenv("YOUTUBE_COOKIES_CONTENT", "").strip()
+if YOUTUBE_COOKIES_CONTENT:
+    # Heroku has an ephemeral filesystem, so allow a private Netscape cookie
+    # export to be supplied directly as a Config Var.
+    cookie_file = tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", prefix="avyra-youtube-", suffix=".cookies", delete=False
+    )
+    cookie_file.write(YOUTUBE_COOKIES_CONTENT.replace("\\n", "\n"))
+    cookie_file.flush()
+    cookie_file.close()
+    YOUTUBE_COOKIES = cookie_file.name
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 START_IMAGE = os.getenv("START_IMAGE", "").strip() or "https://files.catbox.moe/qri2mb.jpg"
 
