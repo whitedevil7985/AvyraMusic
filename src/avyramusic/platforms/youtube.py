@@ -42,6 +42,14 @@ def _ananya_unavailable_reason() -> str:
             return ""
         return f"{_ananya_cooldown_reason}; retry in {int(remaining + 0.999)}s"
 
+
+def _safe_ananya_error(error: Exception) -> str:
+    """Redact credentials embedded in requests exception URLs before logging."""
+    message = str(error)
+    if ANANYA_API_KEY:
+        message = message.replace(ANANYA_API_KEY, "[redacted]")
+    return re.sub(r"(?i)([?&]api_key=)[^&\\s]+", r"\\1[redacted]", message)[:300]
+
 YDL_BASE = {
     "format": "bestaudio/best",
     "quiet": True,
@@ -244,7 +252,7 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
             _mark_ananya_unavailable(f"HTTP {status_code}")
         elif isinstance(exc, requests.Timeout):
             _mark_ananya_unavailable("request timed out", seconds=30)
-        log.error("Ananya %s download failed for %s: %s", media_type, video_id, str(exc)[:300])
+        log.error("Ananya %s download failed for %s: %s", media_type, video_id, _safe_ananya_error(exc))
         return None
     finally:
         try:
