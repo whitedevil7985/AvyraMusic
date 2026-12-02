@@ -128,9 +128,9 @@ def track_control_callback(_, query):
         votes.append(user.id)
         set_setting(f"voteskip_votes:{chat_id}", votes)
         if len(votes) < threshold:
-            query.answer(f"Vote registered: {len(votes)}/{threshold}")
             msg.edit_reply_markup(_playing_keyboard(chat_id))
-            return
+            return query.answer(f"Vote registered: {len(votes)}/{threshold}")
+
         set_setting(f"voteskip_votes:{chat_id}", [])
         current, pending = queues.snapshot(chat_id)
         try:
@@ -142,28 +142,31 @@ def track_control_callback(_, query):
                     cleanup_track(item)
                 cleanup_track(current)
                 notify_track_started(chat_id, next_track)
-                query.answer("🗳 Vote passed. Track skipped!")
                 msg.edit_text(
                     _track_message(next_track, "Now Playing", next_track.requester_name),
                     parse_mode="html",
                     reply_markup=_playing_keyboard(chat_id),
                     link_preview_options=LinkPreviewOptions(is_disabled=True),
                 )
+                query.answer("🗳 Vote passed. Track skipped!")
             elif current and get_setting(f"autoplay:{chat_id}", False):
                 set_setting(f"repeat:{chat_id}", "off")
                 set_setting(f"loop:{chat_id}", False)
                 handle_stream_end(chat_id, msg)
-                query.answer("🗳 Vote passed. Autoplay is finding the next track…")
                 msg.edit_text("🔄 <b>Vote passed — finding the next song…</b>", parse_mode="html")
+                query.answer("🗳 Vote passed. Autoplay is finding the next track…")
             else:
                 players.leave(playback_chat_id(chat_id))
                 queues.clear(chat_id)
                 cleanup_track(current)
-                query.answer("🗳 Vote passed. Playback stopped.")
                 msg.edit_text("⏹️ <b>Vote passed — playback stopped.</b>", parse_mode="html")
+                query.answer("🗳 Vote passed. Playback stopped.")
         except Exception as exc:
             log.exception("Vote-skip failed in chat %s", chat_id)
-            query.answer(f"Vote passed, but skip failed: {str(exc)[:120]}", show_alert=True)
+            try:
+                query.answer(f"Vote passed, but skip failed: {str(exc)[:120]}", show_alert=True)
+            except Exception:
+                pass
         return
     if not user or not is_admin(bot, chat_id, user.id):
         return query.answer("Only group admins can use these controls.", show_alert=True)
