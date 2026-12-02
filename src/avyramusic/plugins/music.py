@@ -4,7 +4,7 @@ from ..core.runtime import notify_track_started, handle_stream_end
 from ..platforms import multiplatform
 from ..platforms.youtube import resolve_playlist_tracks
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LinkPreviewOptions
-from pyrogram.enums import ParseMode, ChatMemberStatus
+from pyrogram.enums import ParseMode, ChatMemberStatus, ButtonStyle
 from urllib.parse import urlparse
 
 
@@ -50,21 +50,21 @@ def _playing_keyboard(chat_id):
     repeat = str(get_setting(f"repeat:{chat_id}", "off") or "off").upper()
     rows = [
         [
-            InlineKeyboardButton("⏭ Skip", callback_data="avym:skip", style="primary"),
-            InlineKeyboardButton("⏹ Stop", callback_data="avym:stop", style="danger"),
-            InlineKeyboardButton("▶️ Resume" if get_setting(f"paused:{chat_id}", False) else "⏸ Pause", callback_data="avym:resume" if get_setting(f"paused:{chat_id}", False) else "avym:pause", style="success" if get_setting(f"paused:{chat_id}", False) else "primary"),
+            InlineKeyboardButton("⏭ Skip", callback_data="avym:skip", style=ButtonStyle.PRIMARY),
+            InlineKeyboardButton("⏹ Stop", callback_data="avym:stop", style=ButtonStyle.DANGER),
+            InlineKeyboardButton("▶️ Resume" if get_setting(f"paused:{chat_id}", False) else "⏸ Pause", callback_data="avym:resume" if get_setting(f"paused:{chat_id}", False) else "avym:pause", style=ButtonStyle.SUCCESS if get_setting(f"paused:{chat_id}", False) else "primary"),
         ],
         [
-            InlineKeyboardButton("➕ Queue", callback_data="avym:queue", style="primary"),
-            InlineKeyboardButton("✖ Close", callback_data="avym:close", style="danger"),
+            InlineKeyboardButton("➕ Queue", callback_data="avym:queue", style=ButtonStyle.PRIMARY),
+            InlineKeyboardButton("✖ Close", callback_data="avym:close", style=ButtonStyle.DANGER),
         ],
-        [InlineKeyboardButton(f"🎧 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay", style="success" if autoplay else "primary")],
+        [InlineKeyboardButton(f"🎧 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay", style=ButtonStyle.SUCCESS if autoplay else "primary")],
     ]
     threshold = int(get_setting(f"voteskip_threshold:{chat_id}", 0) or 0)
     if threshold > 0:
         votes = get_setting(f"voteskip_votes:{chat_id}", [])
         count = len(votes) if isinstance(votes, list) else 0
-        rows.append([InlineKeyboardButton(f"🗳 Vote Skip · {count}/{threshold}", callback_data="avym:voteskip", style="success")])
+        rows.append([InlineKeyboardButton(f"🗳 Vote Skip · {count}/{threshold}", callback_data="avym:voteskip", style=ButtonStyle.SUCCESS)])
     return InlineKeyboardMarkup(rows)
 
 
@@ -90,19 +90,19 @@ def _queue_keyboard(chat_id):
         if len(label) > 24:
             label = label[:21] + "…"
         rows.append([
-            InlineKeyboardButton(f"▶ {index}. {label}", callback_data=f"avym:qplay:{index}", style="success"),
-            InlineKeyboardButton("✖ Remove", callback_data=f"avym:qremove:{index}"),
+            InlineKeyboardButton(f"▶ {index}. {label}", callback_data=f"avym:qplay:{index}", style=ButtonStyle.SUCCESS),
+            InlineKeyboardButton("✖ Remove", callback_data=f"avym:qremove:{index}", style=ButtonStyle.DANGER),
         ])
     if rows:
-        rows.append([InlineKeyboardButton("🔄 Refresh", callback_data="avym:qrefresh", style="primary")])
-    rows.append([InlineKeyboardButton("✖ Close", callback_data="avym:close", style="danger")])
+        rows.append([InlineKeyboardButton("🔄 Refresh", callback_data="avym:qrefresh", style=ButtonStyle.PRIMARY)])
+    rows.append([InlineKeyboardButton("✖ Close", callback_data="avym:close", style=ButtonStyle.DANGER)])
     return InlineKeyboardMarkup(rows)
 
 
 def _queued_keyboard(position):
     return InlineKeyboardMarkup([[
-        InlineKeyboardButton("▶ Play Now", callback_data=f"avym:playnow:{position}", style="success"),
-        InlineKeyboardButton("✖ Close", callback_data="avym:close", style="danger"),
+        InlineKeyboardButton("▶ Play Now", callback_data=f"avym:playnow:{position}", style=ButtonStyle.SUCCESS),
+        InlineKeyboardButton("✖ Close", callback_data="avym:close", style=ButtonStyle.DANGER),
     ]])
 
 
