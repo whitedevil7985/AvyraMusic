@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections import defaultdict, deque
+import random
 from dataclasses import dataclass
 from threading import RLock
 from typing import Deque
@@ -119,6 +120,14 @@ class ChatQueue:
             count = len(self._pending[chat_id])
             self._pending[chat_id].clear()
             return count
+
+    def shuffle_pending(self, chat_id: int) -> int:
+        """Shuffle only upcoming tracks; the currently playing track is untouched."""
+        with self.lock(chat_id):
+            items = list(self._pending[chat_id])
+            random.shuffle(items)
+            self._pending[chat_id] = deque(items)
+            return len(items)
 
     def skip_pending(self, chat_id: int, count: int = 1) -> Track | None:
         with self.lock(chat_id):
