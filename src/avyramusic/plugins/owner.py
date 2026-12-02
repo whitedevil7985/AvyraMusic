@@ -1,5 +1,7 @@
 """Owner statistics and broadcast commands."""
 from ._common import *
+import time
+from ..database.storage import get_chats
 
 @bot.on_message(filters.command("stats"))
 def stats_cmd(_, message):
@@ -20,24 +22,74 @@ def stats_cmd(_, message):
 def broadcast_cmd(_, message):
     if not message.from_user or message.from_user.id != OWNER_ID:
         return send_reply(message, "This command is owner-only.")
-    body = " ".join(message.command[1:]).strip()
+
+    args = message.text.split(None, 2)
+    targets = "both"
+    body = ""
+    if len(args) > 1 and args[1].lower() in ("user", "users", "group", "groups", "both"):
+        targets = args[1].lower()
+        body = args[2] if len(args) > 2 else ""
+    else:
+        body = message.text.split(None, 1)[1] if len(args) > 1 else ""
+
     source = message.reply_to_message if not body else None
     if not body and source is None:
-        return send_reply(message, "Usage: /broadcast your message (or reply to any message/media).")
-    users = get_users()
-    status = send_reply(message, f"📢 Broadcasting to {len(users)} registered users…")
-    sent = failed = 0
-    for user_id in users:
+        return send_reply(
+            message,
+            "Usage: /broadcast [users|groups|both] message\nOr reply to a message/media with /broadcast [users|groups|both].",
+        )
+
+    send_users = targets in ("user", "users", "both")
+    send_groups = targets in ("group", "groups", "both")
+    user_ids = get_users() if send_users else []
+    group_ids = get_chats() if send_groups else []
+    status = send_reply(
+        message,
+        f"📢 Starting broadcast…\n👤 Users: <b>{len(user_ids)}</b>\n👥 Groups: <b>{len(group_ids)}</b>",
+        parse_mode="html",
+    )
+
+    sent_users = sent_groups = failed = 0
+    for chat_id, is_group in [(item, False) for item in user_ids] + [(item, True) for item in group_ids]:
         try:
             if source is not None:
-                bot.copy_message(chat_id=user_id, from_chat_id=source.chat.id, message_id=source.id)
+                bot.copy_message(
+                    chat_id=chat_id,
+                    from_chat_id=source.chat.id,
+                    message_id=source.id,
+                )
             else:
-                bot.send_message(user_id, body, disable_web_page_preview=True)
-            sent += 1
+                bot.send_message(chat_id, body, disable_web_page_preview=True)
+            if is_group:
+                sent_groups += 1
+            else:
+                sent_users += 1
+            time.sleep(0.05)
         except Exception as exc:
+            wait = getattr(exc, "value", None)
+            if wait is not None:
+                time.sleep(min(int(wait), 30))
+                try:
+                    if source is not None:
+                        bot.copy_message(chat_id=chat_id, from_chat_id=source.chat.id, message_id=source.id)
+                    else:
+                        bot.send_message(chat_id, body, disable_web_page_preview=True)
+                    if is_group:
+                        sent_groups += 1
+                    else:
+                        sent_users += 1
+                    continue
+                except Exception as retry_exc:
+                    log.info("Broadcast retry to %s failed: %s", chat_id, retry_exc)
             failed += 1
-            log.info("Broadcast to %s failed: %s", user_id, exc)
-    edit_status(message, status, f"📢 Broadcast finished.\n✅ Sent: {sent}\n❌ Failed: {failed}")
+            log.info("Broadcast to %s failed: %s", chat_id, exc)
+
+    edit_status(
+        message,
+        status,
+        f"📢 <b>Broadcast finished</b>\n✅ Users: <b>{sent_users}</b>\n✅ Groups: <b>{sent_groups}</b>\n❌ Failed: <b>{failed}</b>",
+        parse_mode="html",
+    )
 
 @bot.on_message(filters.command("ac"))
 def active_chats_cmd(_, message):
