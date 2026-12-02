@@ -52,13 +52,13 @@ def _playing_keyboard(chat_id):
         [
             InlineKeyboardButton("⏭ Skip", callback_data="avym:skip", style=ButtonStyle.PRIMARY),
             InlineKeyboardButton("⏹ Stop", callback_data="avym:stop", style=ButtonStyle.DANGER),
-            InlineKeyboardButton("▶️ Resume" if get_setting(f"paused:{chat_id}", False) else "⏸ Pause", callback_data="avym:resume" if get_setting(f"paused:{chat_id}", False) else "avym:pause", style=ButtonStyle.SUCCESS if get_setting(f"paused:{chat_id}", False) else "primary"),
+            InlineKeyboardButton("▶️ Resume" if get_setting(f"paused:{chat_id}", False) else "⏸ Pause", callback_data="avym:resume" if get_setting(f"paused:{chat_id}", False) else "avym:pause", style=ButtonStyle.SUCCESS if get_setting(f"paused:{chat_id}", False) else ButtonStyle.PRIMARY),
         ],
         [
             InlineKeyboardButton("➕ Queue", callback_data="avym:queue", style=ButtonStyle.PRIMARY),
             InlineKeyboardButton("✖ Close", callback_data="avym:close", style=ButtonStyle.DANGER),
         ],
-        [InlineKeyboardButton(f"🎧 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay", style=ButtonStyle.SUCCESS if autoplay else "primary")],
+        [InlineKeyboardButton(f"🎧 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay", style=ButtonStyle.SUCCESS if autoplay else ButtonStyle.PRIMARY)],
     ]
     threshold = int(get_setting(f"voteskip_threshold:{chat_id}", 0) or 0)
     if threshold > 0:
