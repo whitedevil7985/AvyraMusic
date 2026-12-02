@@ -73,6 +73,7 @@ def _cached_ananya_track(path: Path, title: str, query: str, duration: int,
             requester_name=requester_name,
             webpage_url=query,
             is_video=video,
+            source="Ananya API · cache",
         )
     except OSError:
         return None
@@ -118,6 +119,19 @@ if YOUTUBE_COOKIES and os.path.isfile(YOUTUBE_COOKIES):
     YDL_BASE["cookiefile"] = YOUTUBE_COOKIES
 
 
+def _youtube_metadata(video_url: str) -> tuple[str, int]:
+    """Read YouTube title and duration without downloading the media."""
+    options = dict(YDL_BASE)
+    options.update({"skip_download": True, "extract_flat": False, "quiet": True, "no_warnings": True})
+    try:
+        with YoutubeDL(options) as ydl:
+            info = ydl.extract_info(video_url, download=False)
+        return str(info.get("title") or ""), max(0, int(info.get("duration") or 0))
+    except Exception as exc:
+        log.warning("Could not read YouTube duration metadata (%s)", type(exc).__name__)
+        return "", 0
+
+
 def _provider_track(query: str, requester_id: int, requester_name: str) -> Track | None:
     if not MUSIC_API_URL:
         return None
@@ -139,6 +153,7 @@ def _provider_track(query: str, requester_id: int, requester_name: str) -> Track
             requester_id=requester_id,
             requester_name=requester_name,
             webpage_url=str(data.get("webpage_url") or data.get("source") or query),
+            source="MUSIC_API_URL",
         )
     except (requests.RequestException, ValueError, TypeError, KeyError):
         log.exception("Configured music API failed; trying yt-dlp")
@@ -165,6 +180,9 @@ def _resolve_ananya_track(query: str, requester_id: int, requester_name: str, vi
             title = str(metadata.get("title") or title)
         except (requests.RequestException, ValueError, TypeError):
             pass
+        metadata_title, metadata_duration = _youtube_metadata(webpage_url)
+        title = metadata_title or title
+        duration = metadata_duration or duration
         result = {"id": video_id, "title": title, "duration": duration, "webpage_url": webpage_url}
     else:
         result = _search_youtube_video(query)
@@ -313,6 +331,7 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
                 requester_name=requester_name,
                 webpage_url=query,
                 is_video=video,
+                source="Ananya API",
             )
         except (requests.RequestException, OSError, RuntimeError) as exc:
             status_code = getattr(response, "status_code", None)
@@ -356,6 +375,7 @@ def resolve_direct_stream(query: str, requester_id: int, requester_name: str, vi
         requester_name=requester_name,
         webpage_url=query,
         is_video=video,
+        source="Direct stream URL",
     )
 
 def resolve_telegram_audio(client, message, requester_id: int, requester_name: str) -> Track:
@@ -691,6 +711,7 @@ def _download_ytdlp_autoplay(item: dict, identity: str) -> Track | None:
                     requester_id=0,
                     requester_name="Autoplay",
                     webpage_url=source,
+                    source="yt-dlp · cache",
                 )
 
         options = dict(YDL_BASE)
@@ -728,6 +749,7 @@ def _download_ytdlp_autoplay(item: dict, identity: str) -> Track | None:
                 requester_id=0,
                 requester_name="Autoplay",
                 webpage_url=source,
+                source="yt-dlp",
             )
         except Exception as exc:
             log.warning("yt-dlp autoplay fallback failed for %s (%s)", video_id, type(exc).__name__)
