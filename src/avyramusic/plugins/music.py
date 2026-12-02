@@ -31,6 +31,7 @@ def _track_message(track, heading, requester):
 
 def _playing_keyboard(chat_id):
     autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
+    repeat = str(get_setting(f"repeat:{chat_id}", "off") or "off").upper()
     return InlineKeyboardMarkup([
         [
             InlineKeyboardButton("⏭", callback_data="avym:skip"),
@@ -42,6 +43,7 @@ def _playing_keyboard(chat_id):
             InlineKeyboardButton("Close", callback_data="avym:close"),
         ],
         [InlineKeyboardButton(f"🔴 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay")],
+        [InlineKeyboardButton("🔁 REPEAT: " + repeat.upper(), callback_data="avym:repeat")],
     ])
 
 
@@ -63,7 +65,7 @@ def _edit_track_status(message, status, track, heading, requester, keyboard):
     )
 
 
-@bot.on_callback_query(filters.regex("^avym:(skip|stop|pause|resume|queue|close|autoplay|playnow(?::[1-9][0-9]*)?)$"))
+@bot.on_callback_query(filters.regex("^avym:(skip|stop|pause|resume|queue|close|autoplay|repeat|playnow(?::[1-9][0-9]*)?)$"))
 def track_control_callback(_, query):
     action = query.data.split(":", 1)[1]
     msg = query.message
@@ -141,6 +143,17 @@ def track_control_callback(_, query):
             if not enabled:
                 set_setting(f"autoplay_history:{chat_id}", [])
             query.answer(f"Autoplay {'enabled' if enabled else 'disabled'}.")
+            msg.edit_reply_markup(_playing_keyboard(chat_id))
+            return
+        if action == "repeat":
+            modes = ("off", "track", "queue")
+            current_mode = str(get_setting(f"repeat:{chat_id}", "off") or "off").lower()
+            if current_mode not in modes:
+                current_mode = "track" if get_setting(f"loop:{chat_id}", False) else "off"
+            next_mode = modes[(modes.index(current_mode) + 1) % len(modes)]
+            set_setting(f"repeat:{chat_id}", next_mode)
+            set_setting(f"loop:{chat_id}", next_mode == "track")
+            query.answer("Repeat: " + next_mode.upper())
             msg.edit_reply_markup(_playing_keyboard(chat_id))
             return
         if action.startswith("playnow"):
