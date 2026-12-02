@@ -273,18 +273,29 @@ def _autoplay_worker(chat_id: int, finished_track: Track, status_message=None) -
                 duration = "LIVE"
             autoplay = bool(get_setting(f"autoplay:{chat_id}", False))
             paused = bool(get_setting(f"paused:{chat_id}", False))
-            keyboard = InlineKeyboardMarkup([
+            keyboard_rows = [
                 [
                     InlineKeyboardButton("⏭", callback_data="avym:skip"),
                     InlineKeyboardButton("⏹", callback_data="avym:stop"),
                     InlineKeyboardButton("▶️" if paused else "⏸", callback_data="avym:resume" if paused else "avym:pause"),
                 ],
                 [
-                    InlineKeyboardButton("➕", callback_data="avym:queue"),
+                    InlineKeyboardButton("➕ Queue", callback_data="avym:queue"),
                     InlineKeyboardButton("Close", callback_data="avym:close"),
                 ],
                 [InlineKeyboardButton(f"🔴 AUTOPLAY: {'ON' if autoplay else 'OFF'}", callback_data="avym:autoplay")],
-            ])
+            ]
+            vote_threshold = int(get_setting(f"voteskip_threshold:{chat_id}", 0) or 0)
+            if vote_threshold > 0:
+                vote_list = get_setting(f"voteskip_votes:{chat_id}", [])
+                vote_count = len(vote_list) if isinstance(vote_list, list) else 0
+                keyboard_rows.append([
+                    InlineKeyboardButton(
+                        f"🗳 VOTE SKIP · {vote_count}/{vote_threshold}",
+                        callback_data="avym:voteskip",
+                    )
+                ])
+            keyboard = InlineKeyboardMarkup(keyboard_rows)
             if status_message is not None:
                 try:
                     status_message.delete()
