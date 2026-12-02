@@ -72,7 +72,6 @@ AvyraMusic is an independent project inspired by the feature set and workflows o
 - `/remove [position]`, `/move [from] [to]`, `/clear`
 - `/shuffle` — Shuffle upcoming tracks
 - `/lyrics [query]` — Fetch provider-backed lyrics
-- `/voteskip [2-10|off]` — Configure community vote-skip
 
 </details>
 
@@ -86,10 +85,10 @@ AvyraMusic is an independent project inspired by the feature set and workflows o
 <details>
 <summary><b>⚙️ Group, owner and sudo</b></summary>
 
-- Group: `/settings`, `/adminmode`, `/playmode`, `/lang en|hi|bn|ur|es|fr`, `/channelplay`, `/auth`, `/unauth`, `/authlist`
-- Owner/sudo: `/stats`, `/ac`, `/activevc`, `/broadcast [users|groups|both]`, `/gban`, `/ungban`, `/gbanlist`
-- Owner/sudo diagnostics: `/sysinfo`, `/disk`, `/health`
-- Owner only: `/addsudo`, `/delsudo`, `/maintenance`, `/restart`
+- Group: `/settings`, `/adminmode`, `/playmode`, `/lang en|hi|bn|ur|es|fr`, `/channelplay`, `/voteskip [2-10|off]`, `/auth`, `/unauth`, `/authlist`
+- Owner/sudo: `/stats`, `/ac`, `/activevc`, `/gban`, `/ungban`, `/gbanlist`
+- Owner/sudo diagnostics: `/sysinfo`, `/disk`, `/health`, `/latency`
+- Owner only: `/addsudo`, `/delsudo`, `/broadcast [users|groups|both]`, `/maintenance`, `/restart`
 
 </details>
 
