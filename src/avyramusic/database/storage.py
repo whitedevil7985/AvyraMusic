@@ -17,6 +17,7 @@ _memory: dict[str, Any] = {
     "settings": {},
     "users": set(),
     "chats": set(),
+    "group_auth": {},
 }
 _db = None
 if MONGO_DB_URI:
@@ -167,3 +168,56 @@ def get_chats() -> list[int]:
     except (PyMongoError, KeyError, TypeError, ValueError):
         log.exception("Could not read registered groups")
         return sorted(_memory["chats"])
+
+
+def has_chat_auth(chat_id: int, user_id: int) -> bool:
+    chat_id, user_id = int(chat_id), int(user_id)
+    if _db is None:
+        return user_id in _memory["group_auth"].get(chat_id, set())
+    try:
+        return _db.group_auth.find_one(
+            {"chat_id": chat_id, "user_id": user_id}, {"_id": 1}
+        ) is not None
+    except PyMongoError:
+        log.exception("Could not check group authorization for %s in %s", user_id, chat_id)
+        return user_id in _memory["group_auth"].get(chat_id, set())
+
+
+def add_chat_auth(chat_id: int, user_id: int) -> None:
+    chat_id, user_id = int(chat_id), int(user_id)
+    with _lock:
+        _memory["group_auth"].setdefault(chat_id, set()).add(user_id)
+        if _db is not None:
+            try:
+                _db.group_auth.update_one(
+                    {"chat_id": chat_id, "user_id": user_id},
+                    {"$set": {"chat_id": chat_id, "user_id": user_id}},
+                    upsert=True,
+                )
+            except PyMongoError:
+                log.exception("Could not persist group authorization for %s in %s", user_id, chat_id)
+
+
+def remove_chat_auth(chat_id: int, user_id: int) -> None:
+    chat_id, user_id = int(chat_id), int(user_id)
+    with _lock:
+        _memory["group_auth"].setdefault(chat_id, set()).discard(user_id)
+        if _db is not None:
+            try:
+                _db.group_auth.delete_one({"chat_id": chat_id, "user_id": user_id})
+            except PyMongoError:
+                log.exception("Could not remove group authorization for %s in %s", user_id, chat_id)
+
+
+def get_chat_auth(chat_id: int) -> list[int]:
+    chat_id = int(chat_id)
+    if _db is None:
+        return sorted(_memory["group_auth"].get(chat_id, set()))
+    try:
+        return [
+            int(item["user_id"])
+            for item in _db.group_auth.find({"chat_id": chat_id}, {"user_id": 1})
+        ]
+    except (PyMongoError, KeyError, TypeError, ValueError):
+        log.exception("Could not list group authorization for %s", chat_id)
+        return sorted(_memory["group_auth"].get(chat_id, set()))
