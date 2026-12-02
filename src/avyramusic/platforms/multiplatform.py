@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlparse
 
 import requests
+import yt_dlp
 
 from ..config import MULTIPLATFORM_API_URL, MULTIPLATFORM_API_KEY
 from ..core.queue import Track
@@ -135,6 +136,28 @@ def _duration_seconds(value: Any) -> int:
         return 0
 
 
+
+def _youtube_duration(source: str) -> int:
+    """Recover missing duration from YouTube metadata without downloading media."""
+    if detect_platform(source) != "youtube":
+        return 0
+    options = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "extract_flat": False,
+        "socket_timeout": 8,
+        "noplaylist": True,
+    }
+    try:
+        with yt_dlp.YoutubeDL(options) as ydl:
+            info = ydl.extract_info(source, download=False)
+        if isinstance(info, dict):
+            return _duration_seconds(info.get("duration"))
+    except Exception as exc:
+        log.warning("Could not fetch YouTube duration metadata (%s)", type(exc).__name__)
+    return 0
+
 def _same_provider_origin(candidate: str) -> bool:
     """Only attach the provider API key to URLs on the configured API origin."""
     try:
@@ -218,6 +241,8 @@ def resolve_track(source: str, requester_id: int, requester_name: str, video: bo
     duration = _duration_seconds(
         data.get("duration_seconds") or data.get("duration") or data.get("duration_string")
     )
+    if duration <= 0 and platform == "youtube":
+        duration = _youtube_duration(str(data.get("webpage_url") or data.get("link") or source))
     webpage = str(data.get("webpage_url") or data.get("link") or source)
     raw_media = data.get("stream_url") or data.get("download_url") or data.get("direct_url")
     if not raw_media and isinstance(data.get("formats"), list):
