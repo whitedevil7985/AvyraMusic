@@ -105,8 +105,8 @@ def resolve_video_track(query: str, requester_id: int, requester_name: str) -> T
 
 
 def _download_ananya_track(video_id, query, title, duration, requester_id, requester_name, video=False):
-    """Download MP3/MP4 via Ananya; return None so yt-dlp can take over on failure."""
-    if not ANANYA_API_KEY or not video_id:
+    """Fetch media using Ananya's /download response (stream_url or direct media)."""
+    if not video_id:
         return None
     media_type = "video" if video else "audio"
     suffix = ".mp4" if video else ".mp3"
@@ -117,28 +117,43 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
         response = requests.get(
             ANANYA_API_URL + "/download",
             params={"url": video_id, "type": media_type, "api_key": ANANYA_API_KEY},
-            stream=True,
-            timeout=(10, 600 if video else 300),
+            timeout=(10, 60),
         )
-        try:
-            if response.status_code != 200:
-                log.warning("Ananya %s API returned HTTP %s; falling back to yt-dlp", media_type, response.status_code)
-                return None
-            content_type = (response.headers.get("Content-Type") or "").lower()
-            if "json" in content_type or "text/html" in content_type:
-                log.warning("Ananya %s API returned a non-media response; falling back to yt-dlp", media_type)
-                return None
-            written = 0
+        response.raise_for_status()
+        content_type = (response.headers.get("Content-Type") or "").lower()
+        stream_url = None
+        if "json" in content_type:
+            try:
+                data = response.json()
+            except ValueError as exc:
+                raise RuntimeError("Ananya /download returned invalid JSON") from exc
+            if data.get("status") != "success":
+                raise RuntimeError(str(data.get("error") or data.get("message") or "Ananya download failed"))
+            stream_url = data.get("stream_url")
+            if not stream_url:
+                telegram_link = data.get("link")
+                if telegram_link:
+                    raise RuntimeError(
+                        "Ananya returned a Telegram file link instead of stream_url; "
+                        "the API response must expose stream_url for this player"
+                    )
+                raise RuntimeError("Ananya response contains neither stream_url nor media")
+        else:
+            # Some deployments return the media bytes directly.
             with open(target, "wb") as output:
                 for chunk in response.iter_content(chunk_size=262144):
                     if chunk:
                         output.write(chunk)
-                        written += len(chunk)
-            if not written:
-                log.warning("Ananya %s API returned an empty file; falling back to yt-dlp", media_type)
-                return None
-        finally:
-            response.close()
+        response.close()
+        if stream_url:
+            with requests.get(stream_url, stream=True, timeout=(10, 300)) as media:
+                media.raise_for_status()
+                with open(target, "wb") as output:
+                    for chunk in media.iter_content(chunk_size=262144):
+                        if chunk:
+                            output.write(chunk)
+        if not os.path.isfile(target) or os.path.getsize(target) == 0:
+            raise RuntimeError("Ananya returned an empty media file")
         keep_file = True
         return Track(
             title=title or query or "Unknown title",
@@ -150,14 +165,14 @@ def _download_ananya_track(video_id, query, title, duration, requester_id, reque
             cleanup_path=target,
             is_video=video,
         )
-    except requests.RequestException as exc:
-        # Do not log exception text: it may contain the API key query parameter.
-        log.warning("Ananya %s API request failed (%s); falling back to yt-dlp", media_type, type(exc).__name__)
-        return None
-    except OSError:
-        log.exception("Could not save Ananya %s media; falling back to yt-dlp", media_type)
+    except (requests.RequestException, OSError, RuntimeError) as exc:
+        log.error("Ananya %s download failed for %s: %s", media_type, video_id, str(exc)[:300])
         return None
     finally:
+        try:
+            response.close()
+        except Exception:
+            pass
         if not keep_file:
             try:
                 if os.path.exists(target):
