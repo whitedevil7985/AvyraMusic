@@ -487,7 +487,7 @@ def _extract_mix_recommendations(data):
 def _youtube_mix_recommendations(video_id: str) -> list[dict]:
     """Fetch the native RD<video_id> recommendation mix, as FallenAPI does."""
     last_error = None
-    for client_name, client_id, version, origin, user_agent in _INNERTUBE_PROFILES:
+    for client_name, client_id, version, origin, user_agent in _INNERTUBE_PROFILES[:3]:
         payload = {
             "context": {"client": {
                 "clientName": client_name,
