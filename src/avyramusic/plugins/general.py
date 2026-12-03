@@ -153,6 +153,35 @@ def start_cmd(client, message):
         reply_markup=_start_keyboard(username),
     )
 
+    # Log every private /start event without interrupting the user's start flow.
+    if LOGGER_ID and message.from_user:
+        try:
+            user = message.from_user
+            display_name = html.escape(user.first_name or "Unknown")
+            if user.last_name:
+                display_name += " " + html.escape(user.last_name)
+            user_link = f'<a href="tg://user?id={user.id}">{display_name}</a>'
+            username_line = f"@{html.escape(user.username)}" if user.username else "<i>Not set</i>"
+            language = html.escape(user.language_code or "Unknown")
+            started_at = time.strftime("%d %b %Y • %H:%M:%S UTC", time.gmtime())
+            client.send_message(
+                LOGGER_ID,
+                "🚀 <b>NEW USER STARTED AVYRAMUSIC</b>\\n"
+                "━━━━━━━━━━━━━━━━━━\\n"
+                f"👤 <b>User:</b> {user_link}\\n"
+                f"🔗 <b>Username:</b> {username_line}\\n"
+                f"🆔 <b>User ID:</b> <code>{user.id}</code>\\n"
+                f"🌐 <b>Language:</b> <code>{language}</code>\\n"
+                f"🕒 <b>Started:</b> <code>{started_at}</code>\\n"
+                "━━━━━━━━━━━━━━━━━━\\n"
+                "🟢 <b>Status:</b> <i>Bot started successfully</i>\\n"
+                "<b>AVYRAMUSIC • USER LOGGER</b>",
+                parse_mode=ParseMode.HTML,
+                disable_web_page_preview=True,
+            )
+        except Exception:
+            log.exception("Could not send new-user start notification to LOGGER_ID")
+
 @bot.on_callback_query(filters.regex("^avyra_help(?::(users|admins|owner|playlist|devs|autoplay))?$"))
 def start_help_callback(_, query):
     query.answer()
