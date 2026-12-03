@@ -171,6 +171,16 @@ class PlaybackManager:
             if self._loop_thread.is_alive() and threading.current_thread() is not self._loop_thread:
                 self._loop_thread.join(timeout=10)
 
+    def active_chat_ids(self) -> list[int]:
+        """Return a consistent snapshot of chats currently assigned to assistants."""
+        with self._lock:
+            # The assignment map is the source of truth; per-assistant sets are
+            # maintained for load balancing and can become stale after failures.
+            active = set(self._chat_player)
+            for player in self.players:
+                player.active_chats.intersection_update(active)
+            return sorted(active)
+
     def assistant_label(self, chat_id: int) -> str | None:
         with self._lock:
             player = self._chat_player.get(chat_id)
