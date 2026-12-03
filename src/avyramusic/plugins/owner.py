@@ -2,26 +2,43 @@
 from ._common import *
 import time
 from ..database.storage import get_chats
+from ..config import START_IMAGE
 
 @bot.on_message(filters.command("stats"))
-def stats_cmd(_, message):
+def stats_cmd(client, message):
     if not message.from_user or (
         message.from_user.id != OWNER_ID and not has_access("sudo", message.from_user.id)
     ):
         return send_reply(message, "This command is owner/sudo-only.")
+
     data = storage_stats()
     active = sum(len(player.active_chats) for player in players.players)
-    send_reply(message, 
-        "<b>📊 AvyraMusic Stats</b>\n"
-        f"Assistants: <code>{len(players.players)}</code>\n"
-        f"Active voice chats: <code>{active}</code>\n"
-        f"Sudo users: <code>{data['sudo']}</code>\n"
-        f"Authorized users: <code>{data['auth']}</code>\n"
-        f"Globally blocked users: <code>{data.get('banned', 0)}</code>\n"
-        f"Stored settings: <code>{data['settings']}</code>\n"
-        f"Registered users: <code>{data['users']}</code>",
-        parse_mode="html",
+    account = client.get_me()
+    bot_name = html.escape(account.first_name or "Music Bot")
+    bot_title = (
+        f'<a href="https://t.me/{account.username}">{bot_name}</a>'
+        if account.username else f"<b>{bot_name}</b>"
     )
+    caption = (
+        f"<u><b>{bot_title} Stats</b></u>\n\n"
+        f"🎧 <b>Assistants:</b> <code>{len(players.players)}</code>\n"
+        f"🎵 <b>Active voice chats:</b> <code>{active}</code>\n\n"
+        f"🚫 <b>Blocked users:</b> <code>{data.get('banned', 0)}</code>\n"
+        f"🛡 <b>Sudo users:</b> <code>{data['sudo']}</code>\n"
+        f"🔐 <b>Authorized users:</b> <code>{data['auth']}</code>\n\n"
+        f"👥 <b>Served chats:</b> <code>{data.get('chats', len(get_chats()))}</code>\n"
+        f"👤 <b>Served users:</b> <code>{data['users']}</code>"
+    )
+    try:
+        client.send_photo(
+            chat_id=message.chat.id,
+            photo=START_IMAGE,
+            caption=caption,
+            parse_mode="html",
+        )
+    except Exception as exc:
+        log.warning("Stats photo could not be sent; falling back to text: %s", exc)
+        send_reply(message, caption, parse_mode="html")
 
 @bot.on_message(filters.command("broadcast") & filters.private)
 def broadcast_cmd(_, message):
