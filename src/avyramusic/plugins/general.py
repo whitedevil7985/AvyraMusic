@@ -367,13 +367,41 @@ def bot_added_to_group(client, message):
 
     if LOGGER_ID:
         try:
+            group_type = (message.chat.type.value if hasattr(message.chat.type, "value") else str(message.chat.type)).replace("_", " ").title()
+            group_name = (
+                f'<a href="https://t.me/{message.chat.username}">{title}</a>'
+                if message.chat.username
+                else title
+            )
+            added_by_line = (
+                f'<a href="tg://user?id={added_by.id}">{actor}</a>'
+                if added_by
+                else actor
+            )
+            member_count = getattr(message.chat, "members_count", None)
+            details = (
+                "━━━━━━━━━━━━━━━━━━\n"
+                f"👥 <b>Group:</b> {group_name}\n"
+                f"🆔 <b>Chat ID:</b> <code>{message.chat.id}</code>\n"
+                f"🏷 <b>Type:</b> <code>{html.escape(group_type)}</code>\n"
+                f"👤 <b>Added By:</b> {added_by_line}"
+            )
+            if member_count is not None:
+                details += f"\n👨‍👩‍👧‍👦 <b>Members:</b> <code>{member_count}</code>"
+            details += (
+                "\n━━━━━━━━━━━━━━━━━━\n"
+                "🟢 <b>Status:</b> <i>Successfully added</i>\n"
+                "🎵 <b>Music services:</b> <i>Ready to use</i>\n"
+                "💡 <i>Use /play in the group to start streaming.</i>\n"
+                "<b>AVYRAMUSIC • GROUP LOGGER</b>"
+            )
             client.send_message(
                 LOGGER_ID,
-                "🟢 <b>AVYRAMUSIC ADDED TO GROUP</b>\n"
-                f"👥 <b>Group:</b> {title}\n"
-                f"🆔 <code>{message.chat.id}</code>\n"
-                f"👤 <b>Added by:</b> {actor}",
+                "🚀 <b>NEW GROUP ACTIVATED</b>\n"
+                "✨ <i>AvyraMusic has joined a new community</i>\n"
+                + details,
                 parse_mode=ParseMode.HTML,
+                disable_web_page_preview=True,
             )
         except Exception:
             log.exception("Could not report new group to LOGGER_ID")
