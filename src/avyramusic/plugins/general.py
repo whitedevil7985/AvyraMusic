@@ -36,7 +36,8 @@ HELP_TEXT = (
 HELP_PAGES = {
     "users": (
         "<b>👥 User Commands</b>\\n\\n"
-        "Commands available to everyone. Open <b>Playlist</b> for music and queue controls."
+        "<i>Commands available to everyone.</i>\\n\\n"
+        "Open <b>Playlist</b> for music and queue commands, or <b>Autoplay</b> to learn about automatic playback."
     ),
     "playlist": (
         "<b>🎵 Playlist & Music Commands</b>\\n\\n"
@@ -49,7 +50,11 @@ HELP_PAGES = {
         "• <code>/skip</code> — Skip current track\\n"
         "• <code>/remove</code> / <code>/move</code> — Manage queued tracks\\n"
         "• <code>/clear</code> / <code>/shuffle</code> — Queue controls\\n"
-        "• <code>/lyrics</code> — Find lyrics"
+        "• <code>/lyrics</code> — Find lyrics\\n\\n"
+        "<b>⏯ Playback</b>\\n"
+        "• <code>/pause</code> · <code>/resume</code> · <code>/stop</code>\\n"
+        "• <code>/seek</code> · <code>/seekback</code> · <code>/speed</code>\\n"
+        "• <code>/time</code> · <code>/volume</code> · <code>/mute</code> · <code>/unmute</code>"
     ),
     "autoplay": (
         "<b>🔁 Autoplay</b>\\n\\n"
@@ -60,58 +65,28 @@ HELP_PAGES = {
         "<b>💻 Developer & Bot Tools</b>\\n\\n"
         "• <code>/ping</code> — Check bot response and system stats\\n"
         "• <code>/health</code> — Check bot health\\n"
-        "• <code>/id</code> — Get user and chat IDs"
+        "• <code>/id</code> — Get user and chat IDs\\n"
+        "• <code>/stats</code> — View bot statistics"
     ),
     "admins": (
-        "<b>🌍 Public Commands</b>\n\n"
-        "<b>🎵 Music & Queue</b>\n"
-        "• <code>/play</code> — Play a song or add it to queue\n"
-        "• <code>/fplay</code> — Force play\n"
-        "• <code>/vplay</code> — Play video\n"
-        "• <code>/fvplay</code> — Force video play\n"
-        "• <code>/live</code> — Play a direct HLS/live stream URL\n"
-        "• <code>/queue</code> — View and manage the queue with buttons\n"
-        "• <code>/skip</code> — Skip current track\n"
-        "• <code>/remove</code> — Remove a queued track\n"
-        "• <code>/move</code> — Move a queued track\n"
-        "• <code>/clear</code> — Clear the queue\n"
-        "• <code>/shuffle</code> — Shuffle upcoming tracks\n"
-        "• <code>/lyrics</code> — Find lyrics\n"
-        "• Vote using the <b>🗳 Vote Skip</b> button on Now Playing when enabled\n\n"
-        "<b>⏯ Playback</b>\n"
-        "• <code>/pause</code> · <code>/resume</code> · <code>/stop</code>\n"
-        "• <code>/repeat</code> · <code>/seek</code> · <code>/seekback</code>\n"
-        "• <code>/speed</code> · <code>/time</code> · <code>/volume</code>\n"
-        "• <code>/mute</code> · <code>/unmute</code>"
-    ),
-    "admins": (
-        "<b>🛠 Admin Commands</b>\n\n"
-        "<i>Group administrators can manage playback and group settings.</i>\n\n"
-        "• <code>/adminmode</code> — Set who can use music commands\n"
-        "• <code>/playmode</code> — Change playback mode\n"
-        "• <code>/lang</code> — Change language (en/hi/bn/ur/es/fr)\n"
-        "• <code>/settings</code> — Open interactive group settings\n"
-        "• <code>/voteskip</code> — Configure member vote-skip\n"
-        "• <code>/channelplay</code> — Configure linked-channel playback\n"
-        "• <code>/auth</code> / <code>/unauth</code> — Manage authorized users\n"
+        "<b>🛠 Admin Commands</b>\\n\\n"
+        "<i>Group administrators can manage playback and group settings.</i>\\n\\n"
+        "• <code>/adminmode</code> — Set who can use music commands\\n"
+        "• <code>/playmode</code> — Change playback mode\\n"
+        "• <code>/lang</code> — Change language\\n"
+        "• <code>/settings</code> — Open interactive group settings\\n"
+        "• <code>/voteskip</code> — Configure member vote-skip\\n"
+        "• <code>/channelplay</code> — Configure linked-channel playback\\n"
+        "• <code>/auth</code> / <code>/unauth</code> — Manage authorized users\\n"
         "• <code>/authlist</code> — List authorized users"
     ),
-    "sudoers": (
-        "<b>⚡ Sudo Commands</b>\n\n"
-        "<i>Bot-wide tools for trusted sudo users.</i>\n\n"
-        "• <code>/ac</code> / <code>/activevc</code> — List active voice chats\n"
-        "• <code>/stats</code> — View bot statistics\n"
-        "• <code>/gban</code> / <code>/ungban</code> — Global block/unblock\n"
-        "• <code>/gbanlist</code> — List globally blocked users\n"
-        "• <code>/sysinfo</code> / <code>/disk</code> / <code>/health</code> — Diagnostics"
-    ),
     "owner": (
-        "<b>👑 Owner Commands</b>\n\n"
-        "<i>Restricted bot administration.</i>\n\n"
-        "• <code>/addsudo</code> — Grant sudo access\n"
-        "• <code>/delsudo</code> — Revoke sudo access\n"
-        "• <code>/broadcast [users|groups|both]</code> — Owner-only message broadcast\n"
-        "• <code>/maintenance</code> — Toggle maintenance mode\n"
+        "<b>👑 Owner Commands</b>\\n\\n"
+        "<i>Restricted bot administration.</i>\\n\\n"
+        "• <code>/addsudo</code> — Grant sudo access\\n"
+        "• <code>/delsudo</code> — Revoke sudo access\\n"
+        "• <code>/broadcast [users|groups|both]</code> — Owner-only broadcast\\n"
+        "• <code>/maintenance</code> — Toggle maintenance mode\\n"
         "• <code>/restart</code> — Restart the worker"
     ),
 }
