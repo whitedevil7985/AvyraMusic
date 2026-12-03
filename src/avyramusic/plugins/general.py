@@ -16,7 +16,7 @@ from ..database.storage import register_chat
 
 START_TEXT = (
     "<b>Welcome, {name}!</b>\n\n"
-    "<b>AvyraMusic || Music Bot</b> lets you stream high-quality music "
+    "{bot} || Music Bot lets you stream high-quality music "
     "and video directly in Telegram voice and video chats.\n"
     "<b>Supported platforms:</b> YouTube, Spotify, Apple Music, "
     "SoundCloud, Deezer, Twitch, and many more.\n"
@@ -25,7 +25,7 @@ START_TEXT = (
 
 HELP_TEXT = (
     "<b>Welcome, {name}!</b>\n\n"
-    "<b>AvyraMusic || Music Bot</b> is a fast, reliable, and feature-rich "
+    "{bot} || Music Bot is a fast, reliable, and feature-rich "
     "music bot for Telegram voice and video chats.\n"
     "<b>Supported platforms:</b> YouTube, Spotify, Apple Music, "
     "SoundCloud, Deezer, Twitch, and many more.\n"
@@ -151,7 +151,7 @@ def start_cmd(client, message):
     bot_link = f'<a href="https://t.me/{username}">{bot_name}</a>' if username else f"<b>{bot_name}</b>"
     message.reply_photo(
         START_IMAGE,
-        caption=START_TEXT.format(name=name, version=__version__),
+        caption=START_TEXT.format(name=name, version=__version__, bot=bot_link),
         parse_mode=ParseMode.HTML,
         reply_markup=_start_keyboard(username),
     )
@@ -186,11 +186,14 @@ def start_cmd(client, message):
             log.exception("Could not send new-user start notification to LOGGER_ID")
 
 @bot.on_callback_query(filters.regex("^avyra_help(?::(users|admins|owner|playlist|devs|autoplay))?$"))
-def start_help_callback(_, query):
+def start_help_callback(client, query):
     query.answer()
     data = query.data.split(":", 1)
     page = data[1] if len(data) > 1 else None
-    text = HELP_PAGES.get(page, HELP_TEXT.format(name=html.escape(query.from_user.first_name or "Music lover"))) if page else HELP_TEXT.format(name=html.escape(query.from_user.first_name or "Music lover"))
+    me = client.get_me()
+    bot_name = html.escape(me.first_name or "Music Bot")
+    bot_link = '<a href="https://t.me/' + me.username + '">' + bot_name + '</a>' if me.username else '<b>' + bot_name + '</b>'
+    text = HELP_PAGES.get(page, HELP_TEXT.format(name=html.escape(query.from_user.first_name or "Music lover"), bot=bot_link)) if page else HELP_TEXT.format(name=html.escape(query.from_user.first_name or "Music lover"), bot=bot_link)
     if query.message.photo:
         query.message.edit_caption(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
     else:
@@ -208,7 +211,10 @@ def start_home_callback(client, query):
     user = query.from_user
     name = html.escape(user.first_name or "Music lover")
     username = client.get_me().username
-    caption = START_TEXT.format(name=name, version=__version__)
+    me = client.get_me()
+    bot_name = html.escape(me.first_name or "Music Bot")
+    bot_link = '<a href="https://t.me/' + me.username + '">' + bot_name + '</a>' if me.username else '<b>' + bot_name + '</b>'
+    caption = START_TEXT.format(name=name, version=__version__, bot=bot_link)
     keyboard = _start_keyboard(username)
     if query.message.photo:
         query.message.edit_media(
@@ -219,9 +225,12 @@ def start_home_callback(client, query):
         query.message.edit_text(caption, parse_mode=ParseMode.HTML, reply_markup=keyboard)
 
 @bot.on_message(filters.command(["help", "commands"]))
-def help_cmd(_, message):
+def help_cmd(client, message):
     name = html.escape(message.from_user.first_name or "Music lover") if message.from_user else "Music lover"
-    send_reply(message, HELP_TEXT.format(name=name), parse_mode=ParseMode.HTML, reply_markup=_help_keyboard())
+    me = client.get_me()
+    bot_name = html.escape(me.first_name or "Music Bot")
+    bot_link = '<a href="https://t.me/' + me.username + '">' + bot_name + '</a>' if me.username else '<b>' + bot_name + '</b>'
+    send_reply(message, HELP_TEXT.format(name=name, bot=bot_link), parse_mode=ParseMode.HTML, reply_markup=_help_keyboard())
 
 
 @bot.on_message(filters.command("id"))
