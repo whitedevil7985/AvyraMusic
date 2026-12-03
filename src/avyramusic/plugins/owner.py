@@ -105,7 +105,7 @@ def active_chats_cmd(_, message):
 
     active_ids = players.active_chat_ids()
     if not active_ids:
-        return send_reply(message, "<b>🎧 Active Voice Chats</b>\\n\\nNo active voice chats right now.", parse_mode="html")
+        return send_reply(message, "<b>🎧 Active Voice Chats</b>\n\nNo active voice chats right now.", parse_mode="html")
 
     lines = [
         "<b>🎧 AvyraMusic — Active Voice Chats</b>",
@@ -125,8 +125,8 @@ def active_chats_cmd(_, message):
             lines.append(f"{index}. <code>{chat_id}</code>")
 
     if len(active_ids) > 40:
-        lines.append(f"\\n…and {len(active_ids) - 40} more active chat(s).")
-    send_reply(message, "\\n".join(lines), parse_mode="html", disable_web_page_preview=True)
+        lines.append(f"\n…and {len(active_ids) - 40} more active chat(s).")
+    send_reply(message, "\n".join(lines), parse_mode="html", disable_web_page_preview=True)
 
 
 @bot.on_message(filters.command(["activevc", "activevoice", "activev"]))
@@ -148,4 +148,4 @@ def active_voice_chats_cmd(_, message):
             lines.append(f"{index}. <code>{chat_id}</code>")
     if len(active_ids) > 40:
         lines.append(f"…and {len(active_ids) - 40} more")
-    send_reply(message, "\\n".join(lines), parse_mode="html")
+    send_reply(message, "\n".join(lines), parse_mode="html")
