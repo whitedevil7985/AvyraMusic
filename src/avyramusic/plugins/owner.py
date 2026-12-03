@@ -103,27 +103,30 @@ def active_chats_cmd(_, message):
     ):
         return send_reply(message, "This command is owner/sudo-only.")
 
-    active_ids = sorted({
-        chat_id
-        for player in players.players
-        for chat_id in player.active_chats
-    })
+    active_ids = players.active_chat_ids()
     if not active_ids:
         return send_reply(message, "<b>🎧 Active Voice Chats</b>\\n\\nNo active voice chats right now.", parse_mode="html")
 
-    lines = ["<b>🎧 AvyraMusic — Active Chats</b>", f"Total: <b>{len(active_ids)}</b>\\n"]
-    for index, chat_id in enumerate(active_ids[:30], 1):
+    lines = [
+        "<b>🎧 AvyraMusic — Active Voice Chats</b>",
+        f"Total active: <b>{len(active_ids)}</b>",
+        "",
+    ]
+    for index, chat_id in enumerate(active_ids[:40], 1):
         try:
             chat = bot.get_chat(chat_id)
             title = html.escape(chat.title or str(chat_id))
-            lines.append(f"{index}. <b>{title}</b> — <code>{chat_id}</code>")
-        except Exception:
+            username = getattr(chat, "username", None)
+            link = f"https://t.me/{username}" if username else None
+            label = f'<a href="{link}">{title}</a>' if link else title
+            lines.append(f"{index}. {label} — <code>{chat_id}</code>")
+        except Exception as exc:
+            log.warning("Could not resolve active chat %s for /ac: %s", chat_id, exc)
             lines.append(f"{index}. <code>{chat_id}</code>")
 
-    if len(active_ids) > 30:
-        lines.append(f"\\n…and {len(active_ids) - 30} more active chat(s).")
-    send_reply(message, "\\n".join(lines), parse_mode="html")
-
+    if len(active_ids) > 40:
+        lines.append(f"\\n…and {len(active_ids) - 40} more active chat(s).")
+    send_reply(message, "\\n".join(lines), parse_mode="html", disable_web_page_preview=True)
 
 
 @bot.on_message(filters.command(["activevc", "activevoice", "activev"]))
