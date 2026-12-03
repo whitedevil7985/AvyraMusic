@@ -53,7 +53,7 @@ def main() -> None:
 
                 bot.send_message(
                     LOGGER_ID,
-                    "🟢 <b>Bot started</b>\\n"
+                    "🟢 <b>Bot started</b>\n"
                     f"<code>PyTgCalls {html.escape(pytgcalls_version)}</code>",
                     parse_mode=ParseMode.HTML,
                 )
