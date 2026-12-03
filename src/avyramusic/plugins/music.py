@@ -325,7 +325,7 @@ def play_cmd(_, message):
     replied = message.reply_to_message
     if not query and not replied:
         return send_reply(message, "Reply to an audio file or use <code>/play song name</code>.", parse_mode="html")
-    status = send_reply(message, "<b>🔎 Finding your track…</b>", parse_mode="html")
+    status = send_reply(message, "[🔍](https://web.telegram.org/k/assets/img/emoji/1f50d.png) <b>Searching and downloading...</b>", parse_mode="html")
     track = None
     try:
         requester_name = message.from_user.first_name or "Listener"
