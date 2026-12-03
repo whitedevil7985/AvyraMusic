@@ -35,58 +35,58 @@ HELP_TEXT = (
 
 HELP_PAGES = {
     "users": (
-        "<b>👥 User Commands</b>\\n\\n"
-        "<i>Commands available to everyone.</i>\\n\\n"
+        "<b>👥 User Commands</b>\n\n"
+        "<i>Commands available to everyone.</i>\n\n"
         "Open <b>Playlist</b> for music and queue commands, or <b>Autoplay</b> to learn about automatic playback."
     ),
     "playlist": (
-        "<b>🎵 Playlist & Music Commands</b>\\n\\n"
-        "• <code>/play</code> — Play a song or add it to queue\\n"
-        "• <code>/fplay</code> — Force play\\n"
-        "• <code>/vplay</code> — Play video\\n"
-        "• <code>/fvplay</code> — Force video play\\n"
-        "• <code>/live</code> — Play a direct stream URL\\n"
-        "• <code>/queue</code> — View and manage queue\\n"
-        "• <code>/skip</code> — Skip current track\\n"
-        "• <code>/remove</code> / <code>/move</code> — Manage queued tracks\\n"
-        "• <code>/clear</code> / <code>/shuffle</code> — Queue controls\\n"
-        "• <code>/lyrics</code> — Find lyrics\\n\\n"
-        "<b>⏯ Playback</b>\\n"
-        "• <code>/pause</code> · <code>/resume</code> · <code>/stop</code>\\n"
-        "• <code>/seek</code> · <code>/seekback</code> · <code>/speed</code>\\n"
+        "<b>🎵 Playlist & Music Commands</b>\n\n"
+        "• <code>/play</code> — Play a song or add it to queue\n"
+        "• <code>/fplay</code> — Force play\n"
+        "• <code>/vplay</code> — Play video\n"
+        "• <code>/fvplay</code> — Force video play\n"
+        "• <code>/live</code> — Play a direct stream URL\n"
+        "• <code>/queue</code> — View and manage queue\n"
+        "• <code>/skip</code> — Skip current track\n"
+        "• <code>/remove</code> / <code>/move</code> — Manage queued tracks\n"
+        "• <code>/clear</code> / <code>/shuffle</code> — Queue controls\n"
+        "• <code>/lyrics</code> — Find lyrics\n\n"
+        "<b>⏯ Playback</b>\n"
+        "• <code>/pause</code> · <code>/resume</code> · <code>/stop</code>\n"
+        "• <code>/seek</code> · <code>/seekback</code> · <code>/speed</code>\n"
         "• <code>/time</code> · <code>/volume</code> · <code>/mute</code> · <code>/unmute</code>"
     ),
     "autoplay": (
-        "<b>🔁 Autoplay</b>\\n\\n"
-        "Use the <b>Autoplay</b> button on the Now Playing panel to turn automatic recommendations on or off.\\n"
+        "<b>🔁 Autoplay</b>\n\n"
+        "Use the <b>Autoplay</b> button on the Now Playing panel to turn automatic recommendations on or off.\n"
         "When enabled, AvyraMusic searches for and plays a suitable next track after the queue ends."
     ),
     "devs": (
-        "<b>💻 Developer & Bot Tools</b>\\n\\n"
-        "• <code>/ping</code> — Check bot response and system stats\\n"
-        "• <code>/health</code> — Check bot health\\n"
-        "• <code>/id</code> — Get user and chat IDs\\n"
+        "<b>💻 Developer & Bot Tools</b>\n\n"
+        "• <code>/ping</code> — Check bot response and system stats\n"
+        "• <code>/health</code> — Check bot health\n"
+        "• <code>/id</code> — Get user and chat IDs\n"
         "• <code>/stats</code> — View bot statistics"
     ),
     "admins": (
-        "<b>🛠 Admin Commands</b>\\n\\n"
-        "<i>Group administrators can manage playback and group settings.</i>\\n\\n"
-        "• <code>/adminmode</code> — Set who can use music commands\\n"
-        "• <code>/playmode</code> — Change playback mode\\n"
-        "• <code>/lang</code> — Change language\\n"
-        "• <code>/settings</code> — Open interactive group settings\\n"
-        "• <code>/voteskip</code> — Configure member vote-skip\\n"
-        "• <code>/channelplay</code> — Configure linked-channel playback\\n"
-        "• <code>/auth</code> / <code>/unauth</code> — Manage authorized users\\n"
+        "<b>🛠 Admin Commands</b>\n\n"
+        "<i>Group administrators can manage playback and group settings.</i>\n\n"
+        "• <code>/adminmode</code> — Set who can use music commands\n"
+        "• <code>/playmode</code> — Change playback mode\n"
+        "• <code>/lang</code> — Change language\n"
+        "• <code>/settings</code> — Open interactive group settings\n"
+        "• <code>/voteskip</code> — Configure member vote-skip\n"
+        "• <code>/channelplay</code> — Configure linked-channel playback\n"
+        "• <code>/auth</code> / <code>/unauth</code> — Manage authorized users\n"
         "• <code>/authlist</code> — List authorized users"
     ),
     "owner": (
-        "<b>👑 Owner Commands</b>\\n\\n"
-        "<i>Restricted bot administration.</i>\\n\\n"
-        "• <code>/addsudo</code> — Grant sudo access\\n"
-        "• <code>/delsudo</code> — Revoke sudo access\\n"
-        "• <code>/broadcast [users|groups|both]</code> — Owner-only broadcast\\n"
-        "• <code>/maintenance</code> — Toggle maintenance mode\\n"
+        "<b>👑 Owner Commands</b>\n\n"
+        "<i>Restricted bot administration.</i>\n\n"
+        "• <code>/addsudo</code> — Grant sudo access\n"
+        "• <code>/delsudo</code> — Revoke sudo access\n"
+        "• <code>/broadcast [users|groups|both]</code> — Owner-only broadcast\n"
+        "• <code>/maintenance</code> — Toggle maintenance mode\n"
         "• <code>/restart</code> — Restart the worker"
     ),
 }
@@ -178,7 +178,8 @@ def start_home_callback(client, query):
 
 @bot.on_message(filters.command(["help", "commands"]))
 def help_cmd(_, message):
-    send_reply(message, HELP_TEXT, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard())
+    name = html.escape(message.from_user.first_name or "Music lover") if message.from_user else "Music lover"
+    send_reply(message, HELP_TEXT.format(name=name), parse_mode=ParseMode.HTML, reply_markup=_help_keyboard())
 
 
 @bot.on_message(filters.command("id"))
