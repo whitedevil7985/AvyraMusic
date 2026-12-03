@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pyrogram import filters
-from pyrogram.enums import ChatMemberStatus
+from pyrogram.enums import ChatMemberStatus, ButtonStyle
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 from ._common import *
@@ -50,11 +50,11 @@ def _settings_keyboard(chat_id: int) -> InlineKeyboardMarkup:
     language = str(get_setting(f"language:{chat_id}", "en")).lower()
     vote_skip = int(get_setting(f"voteskip_threshold:{chat_id}", 0) or 0)
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton(f"🔐 Admin Mode · {admin_mode}", callback_data="avym:settings:adminmode")],
-        [InlineKeyboardButton(f"🎚 Play Mode · {play_mode}", callback_data="avym:settings:playmode")],
-        [InlineKeyboardButton(f"🌐 Language · {LANGUAGES.get(language, 'English')}", callback_data="avym:settings:language")],
-        [InlineKeyboardButton(f"🗳 Vote Skip · {vote_skip or 'OFF'}", callback_data="avym:settings:voteskip")],
-        [InlineKeyboardButton("🔄 Refresh", callback_data="avym:settings:refresh")],
+        [InlineKeyboardButton(f"🔐 Admin Mode · {admin_mode}", callback_data="avym:settings:adminmode", style=ButtonStyle.PRIMARY)],
+        [InlineKeyboardButton(f"🎚 Play Mode · {play_mode}", callback_data="avym:settings:playmode", style=ButtonStyle.PRIMARY)],
+        [InlineKeyboardButton(f"🌐 Language · {LANGUAGES.get(language, 'English')}", callback_data="avym:settings:language", style=ButtonStyle.PRIMARY)],
+        [InlineKeyboardButton(f"🗳 Vote Skip · {vote_skip or 'OFF'}", callback_data="avym:settings:voteskip", style=ButtonStyle.SUCCESS)],
+        [InlineKeyboardButton("🔄 Refresh", callback_data="avym:settings:refresh", style=ButtonStyle.PRIMARY)],
     ])
 
 
