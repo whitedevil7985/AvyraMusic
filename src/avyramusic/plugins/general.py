@@ -15,11 +15,11 @@ from ..config import START_IMAGE, LOGGER_ID, UPDATES_CHANNEL, SUPPORT_GROUP
 from ..database.storage import register_chat
 
 START_TEXT = (
-    "<b>Welcome, {name}!</b>\\n\\n"
+    "<b>Welcome, {name}!</b>\n\n"
     "<b>AvyraMusic || Music Bot</b> lets you stream high-quality music "
-    "and video directly in Telegram voice and video chats.\\n"
+    "and video directly in Telegram voice and video chats.\n"
     "<b>Supported platforms:</b> YouTube, Spotify, Apple Music, "
-    "SoundCloud, Deezer, Twitch, and many more.\\n"
+    "SoundCloud, Deezer, Twitch, and many more.\n"
     "Use the buttons below to add the bot to your group or explore the available commands."
 )
 
@@ -132,7 +132,7 @@ def _help_keyboard(page=None):
 def _start_keyboard(username):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true")],
-        [InlineKeyboardButton("❓ Help & Commands", callback_data="avyra_help")],
+        [InlineKeyboardButton("❓ Help", callback_data="avyra_help")],
         [
             InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL),
             InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP),
@@ -170,18 +170,18 @@ def owner_panel_callback(_, query):
         return query.answer("This panel is available to the bot owner only.", show_alert=True)
     query.answer()
     panel = (
-        "<b>👑 AvyraMusic Owner Panel</b>\\n\\n"
-        "<b>📊 Bot & Runtime</b>\\n"
-        "• <code>/stats</code> — Bot statistics\\n"
-        "• <code>/ac</code> — Active voice chats\\n"
-        "• <code>/health</code> — API/runtime health\\n"
-        "• <code>/sysinfo</code> — System information\\n"
-        "• <code>/disk</code> — Disk usage\\n\\n"
-        "<b>⚙️ Management</b>\\n"
-        "• <code>/broadcast [users|groups|both] message</code> — Broadcast\\n"
-        "• <code>/maintenance on|off|status</code> — Maintenance mode\\n"
-        "• <code>/restart</code> — Restart worker\\n"
-        "• <code>/addsudo user_id</code> / <code>/delsudo user_id</code> — Manage sudo\\n"
+        "<b>👑 AvyraMusic Owner Panel</b>\n\n"
+        "<b>📊 Bot & Runtime</b>\n"
+        "• <code>/stats</code> — Bot statistics\n"
+        "• <code>/ac</code> — Active voice chats\n"
+        "• <code>/health</code> — API/runtime health\n"
+        "• <code>/sysinfo</code> — System information\n"
+        "• <code>/disk</code> — Disk usage\n\n"
+        "<b>⚙️ Management</b>\n"
+        "• <code>/broadcast [users|groups|both] message</code> — Broadcast\n"
+        "• <code>/maintenance on|off|status</code> — Maintenance mode\n"
+        "• <code>/restart</code> — Restart worker\n"
+        "• <code>/addsudo user_id</code> / <code>/delsudo user_id</code> — Manage sudo\n"
         "• <code>/addauth user_id</code> / <code>/delauth user_id</code> — Manage global auth"
     )
     keyboard = InlineKeyboardMarkup([
