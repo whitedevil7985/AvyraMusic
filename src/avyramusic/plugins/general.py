@@ -431,8 +431,8 @@ def bot_added_to_group(client, message):
             )
             client.send_message(
                 LOGGER_ID,
-                "🚀 <b>NEW GROUP ACTIVATED</b>\n"
-                "✨ <i>AvyraMusic has joined a new community</i>\n"
+                f"🚀 <b>NEW GROUP ACTIVATED — {bot_link}</b>\n"
+                f"✨ <i>{bot_link} has joined a new community</i>\n"
                 + details,
                 parse_mode=ParseMode.HTML,
                 disable_web_page_preview=True,
