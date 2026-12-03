@@ -64,7 +64,7 @@ def broadcast_cmd(_, message):
                     message_id=source.id,
                 )
             else:
-                bot.send_message(chat_id, body, disable_web_page_preview=True)
+                bot.send_message(chat_id, body)
             if is_group:
                 sent_groups += 1
             else:
