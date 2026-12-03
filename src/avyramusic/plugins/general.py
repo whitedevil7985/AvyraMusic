@@ -7,7 +7,7 @@ import shutil
 import psutil
 log = logging.getLogger('avyramusic.general')
 from pyrogram import filters
-from pyrogram.enums import ParseMode
+from pyrogram.enums import ParseMode, ButtonStyle
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto
 from ._common import *
 from .. import __version__
@@ -104,40 +104,40 @@ HELP_PAGES = {
 def _help_keyboard(page=None):
     if page:
         rows = [
-            [InlineKeyboardButton("⬅️ Back", callback_data="avyra_help")],
+            [InlineKeyboardButton("⬅️ Back", callback_data="avyra_help", style=ButtonStyle.PRIMARY)],
             [
-                InlineKeyboardButton("🏠 Home", callback_data="avyra_home"),
-                InlineKeyboardButton("✖️ Close", callback_data="avyra_close"),
+                InlineKeyboardButton("🏠 Home", callback_data="avyra_home", style=ButtonStyle.SUCCESS),
+                InlineKeyboardButton("✖️ Close", callback_data="avyra_close", style=ButtonStyle.DANGER),
             ],
         ]
     else:
         rows = [
             [
-                InlineKeyboardButton("👥 Users", callback_data="avyra_help:users"),
-                InlineKeyboardButton("🛠 Admins", callback_data="avyra_help:admins"),
-                InlineKeyboardButton("👑 Owner", callback_data="avyra_help:owner"),
+                InlineKeyboardButton("👥 Users", callback_data="avyra_help:users", style=ButtonStyle.PRIMARY),
+                InlineKeyboardButton("🛠 Admins", callback_data="avyra_help:admins", style=ButtonStyle.PRIMARY),
+                InlineKeyboardButton("👑 Owner", callback_data="avyra_help:owner", style=ButtonStyle.SUCCESS),
             ],
             [
-                InlineKeyboardButton("🎵 Playlist", callback_data="avyra_help:playlist"),
-                InlineKeyboardButton("💻 Devs", callback_data="avyra_help:devs"),
-                InlineKeyboardButton("🔁 Autoplay", callback_data="avyra_help:autoplay"),
+                InlineKeyboardButton("🎵 Playlist", callback_data="avyra_help:playlist", style=ButtonStyle.PRIMARY),
+                InlineKeyboardButton("💻 Devs", callback_data="avyra_help:devs", style=ButtonStyle.PRIMARY),
+                InlineKeyboardButton("🔁 Autoplay", callback_data="avyra_help:autoplay", style=ButtonStyle.SUCCESS),
             ],
             [
-                InlineKeyboardButton("🏠 Home", callback_data="avyra_home"),
-                InlineKeyboardButton("✖️ Close", callback_data="avyra_close"),
+                InlineKeyboardButton("🏠 Home", callback_data="avyra_home", style=ButtonStyle.SUCCESS),
+                InlineKeyboardButton("✖️ Close", callback_data="avyra_close", style=ButtonStyle.DANGER),
             ],
         ]
     return InlineKeyboardMarkup(rows)
 
 def _start_keyboard(username):
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true")],
-        [InlineKeyboardButton("❓ Help", callback_data="avyra_help")],
+        [InlineKeyboardButton("⚡ Add Me to Your Group", url=f"https://t.me/{username}?startgroup=true", style=ButtonStyle.SUCCESS)],
+        [InlineKeyboardButton("❓ Help", callback_data="avyra_help", style=ButtonStyle.PRIMARY)],
         [
-            InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL),
-            InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP),
+            InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL, style=ButtonStyle.PRIMARY),
+            InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP, style=ButtonStyle.SUCCESS),
         ],
-        [InlineKeyboardButton("👑 Owner", url=f"https://t.me/{OWNER_USERNAME}")],
+        [InlineKeyboardButton("👑 Owner", url=f"https://t.me/{OWNER_USERNAME}", style=ButtonStyle.SUCCESS)],
     ])
 
 @bot.on_message(filters.command("start") & filters.private)
@@ -282,7 +282,7 @@ def ping_cmd(_, message):
         f"● <b>PY-TGCALLS :</b> <b>{_pytgcalls_ping()}</b>"
     )
     keyboard = InlineKeyboardMarkup([[
-        InlineKeyboardButton("SUPPORT ↗", url=SUPPORT_GROUP)
+        InlineKeyboardButton("SUPPORT ↗", url=SUPPORT_GROUP, style=ButtonStyle.SUCCESS)
     ]])
     send_reply(message, response, parse_mode=ParseMode.HTML, reply_markup=keyboard)
 
@@ -297,8 +297,8 @@ def start_group_cmd(_, message):
         "<blockquote>💗 <i>Try a command... if you think you can handle me 😉</i> 💗</blockquote>",
         parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup([[
-            InlineKeyboardButton("Updates Channel ↗", url=UPDATES_CHANNEL),
-            InlineKeyboardButton("Support Group ↗", url=SUPPORT_GROUP),
+            InlineKeyboardButton("Updates Channel ↗", url=UPDATES_CHANNEL, style=ButtonStyle.PRIMARY),
+            InlineKeyboardButton("Support Group ↗", url=SUPPORT_GROUP, style=ButtonStyle.SUCCESS),
         ]]),
     )
 
