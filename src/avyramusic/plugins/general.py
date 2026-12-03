@@ -169,15 +169,15 @@ def start_cmd(client, message):
             started_at = time.strftime("%d %b %Y • %H:%M:%S UTC", time.gmtime())
             client.send_message(
                 LOGGER_ID,
-                f"🚀 <b>NEW USER STARTED {bot_link}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                f"👤 <b>User:</b> {user_link}\\n"
-                f"🔗 <b>Username:</b> {username_line}\\n"
-                f"🆔 <b>User ID:</b> <code>{user.id}</code>\\n"
-                f"🌐 <b>Language:</b> <code>{language}</code>\\n"
-                f"🕒 <b>Started:</b> <code>{started_at}</code>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "🟢 <b>Status:</b> <i>Bot started successfully</i>\\n"
+                f"🚀 <b>NEW USER STARTED {bot_link}</b>\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                f"👤 <b>User:</b> {user_link}\n"
+                f"🔗 <b>Username:</b> {username_line}\n"
+                f"🆔 <b>User ID:</b> <code>{user.id}</code>\n"
+                f"🌐 <b>Language:</b> <code>{language}</code>\n"
+                f"🕒 <b>Started:</b> <code>{started_at}</code>\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                "🟢 <b>Status:</b> <i>Bot started successfully</i>\n"
                 f"<b>{bot_link} • USER LOGGER</b>",
                 parse_mode=ParseMode.HTML,
                 disable_web_page_preview=True,
