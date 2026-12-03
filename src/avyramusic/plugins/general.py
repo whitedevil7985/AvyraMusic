@@ -137,7 +137,7 @@ def _start_keyboard(username):
             InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL),
             InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP),
         ],
-        [InlineKeyboardButton("👑 Owner", callback_data="avyra_owner")],
+        [InlineKeyboardButton("👑 Owner", url=f"tg://user?id={OWNER_ID}")],
     ])
 
 @bot.on_message(filters.command("start") & filters.private)
@@ -163,37 +163,6 @@ def start_help_callback(_, query):
         query.message.edit_caption(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
     else:
         query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
-
-@bot.on_callback_query(filters.regex("^avyra_owner$"))
-def owner_panel_callback(_, query):
-    if not query.from_user or query.from_user.id != OWNER_ID:
-        return query.answer("This panel is available to the bot owner only.", show_alert=True)
-    query.answer()
-    panel = (
-        "<b>👑 AvyraMusic Owner Panel</b>\n\n"
-        "<b>📊 Bot & Runtime</b>\n"
-        "• <code>/stats</code> — Bot statistics\n"
-        "• <code>/ac</code> — Active voice chats\n"
-        "• <code>/health</code> — API/runtime health\n"
-        "• <code>/sysinfo</code> — System information\n"
-        "• <code>/disk</code> — Disk usage\n\n"
-        "<b>⚙️ Management</b>\n"
-        "• <code>/broadcast [users|groups|both] message</code> — Broadcast\n"
-        "• <code>/maintenance on|off|status</code> — Maintenance mode\n"
-        "• <code>/restart</code> — Restart worker\n"
-        "• <code>/addsudo user_id</code> / <code>/delsudo user_id</code> — Manage sudo\n"
-        "• <code>/addauth user_id</code> / <code>/delauth user_id</code> — Manage global auth"
-    )
-    keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("⬅️ Back to Start", callback_data="avyra_home")],
-        [InlineKeyboardButton("❓ Help", callback_data="avyra_help"),
-         InlineKeyboardButton("✖️ Close", callback_data="avyra_close")],
-    ])
-    if query.message.photo:
-        query.message.edit_caption(panel, parse_mode=ParseMode.HTML, reply_markup=keyboard)
-    else:
-        query.message.edit_text(panel, parse_mode=ParseMode.HTML, reply_markup=keyboard)
-
 
 @bot.on_callback_query(filters.regex("^avyra_close$"))
 def close_help_callback(_, query):
