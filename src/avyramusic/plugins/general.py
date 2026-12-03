@@ -304,18 +304,70 @@ def start_group_cmd(_, message):
 
 
 @bot.on_message(filters.new_chat_members)
-def bot_added_to_group(_, message):
-    me = bot.get_me()
+def bot_added_to_group(client, message):
+    me = client.get_me()
     if not any(member.id == me.id for member in (message.new_chat_members or [])):
         return
+
     register_chat(message.chat.id)
     log.info("AvyraMusic added to group: %s (%s)", message.chat.title, message.chat.id)
+
+    title = html.escape(message.chat.title or "this group")
+    added_by = message.from_user
+    actor = html.escape(added_by.first_name) if added_by else "a group admin"
+    username = me.username
+    caption = (
+        f"Hey {actor} 👋\n\n"
+        f"Thanks for adding <b>AVYRAMUSIC</b> to <b>{title}</b>.\n\n"
+        "<b>AVYRAMUSIC is now ready to play music!</b> 🎶\n\n"
+        "Use <code>/play song name</code> to start streaming in your voice chat. "
+        "Send <code>/help</code> to explore all commands."
+    )
+    keyboard = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton(
+                "➕ Add Me",
+                url=f"https://t.me/{username}?startgroup=true",
+                style=ButtonStyle.PRIMARY,
+            ),
+            InlineKeyboardButton(
+                "💚 Support",
+                url=SUPPORT_GROUP,
+                style=ButtonStyle.SUCCESS,
+            ),
+        ],
+        [
+            InlineKeyboardButton(
+                "🌐 Language",
+                callback_data="avyra_group_language",
+                style=ButtonStyle.PRIMARY,
+            ),
+        ],
+    ])
+
+    try:
+        client.send_photo(
+            chat_id=message.chat.id,
+            photo=START_IMAGE,
+            caption=caption,
+            parse_mode=ParseMode.HTML,
+            reply_markup=keyboard,
+        )
+    except Exception:
+        log.exception("Could not send group welcome photo; trying text fallback")
+        try:
+            client.send_message(
+                chat_id=message.chat.id,
+                text=caption,
+                parse_mode=ParseMode.HTML,
+                reply_markup=keyboard,
+            )
+        except Exception:
+            log.exception("Could not send group welcome message")
+
     if LOGGER_ID:
         try:
-            title = html.escape(message.chat.title or "Telegram group")
-            added_by = message.from_user
-            actor = html.escape(added_by.first_name) if added_by else "Unknown"
-            bot.send_message(
+            client.send_message(
                 LOGGER_ID,
                 "🟢 <b>AVYRAMUSIC ADDED TO GROUP</b>\n"
                 f"👥 <b>Group:</b> {title}\n"
@@ -325,3 +377,11 @@ def bot_added_to_group(_, message):
             )
         except Exception:
             log.exception("Could not report new group to LOGGER_ID")
+
+
+@bot.on_callback_query(filters.regex("^avyra_group_language$"))
+def group_language_callback(_, query):
+    query.answer(
+        "To change this group's language, an admin can use: /lang en, /lang hi, /lang bn, /lang ur, /lang es or /lang fr",
+        show_alert=True,
+    )
