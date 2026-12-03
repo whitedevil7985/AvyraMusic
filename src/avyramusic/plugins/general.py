@@ -15,13 +15,12 @@ from ..config import START_IMAGE, LOGGER_ID, UPDATES_CHANNEL, SUPPORT_GROUP
 from ..database.storage import register_chat
 
 START_TEXT = (
-    "<b>🎵 AvyraMusic</b>\n"
-    "Hey {name}! 👋\n\n"
-    "I stream music in your Telegram voice and video chats from YouTube, Spotify, SoundCloud, Apple Music and more.\n\n"
-    "<b>Enjoy high-quality audio, fast downloads and smooth playback.</b>\n"
-    "Queue, loop, shuffle, seek and control playback speed with ease.\n\n"
-    "<i>Tap the buttons below to add me or explore commands.</i>\n\n"
-    "<blockquote>🎧 Your music. Your vibe.\nVersion: <code>{version}</code></blockquote>"
+    "<b>Welcome, {name}!</b>\\n\\n"
+    "<b>AvyraMusic || Music Bot</b> lets you stream high-quality music "
+    "and video directly in Telegram voice and video chats.\\n"
+    "<b>Supported platforms:</b> YouTube, Spotify, Apple Music, "
+    "SoundCloud, Deezer, Twitch, and many more.\\n"
+    "Use the buttons below to add the bot to your group or explore the available commands."
 )
 
 HELP_TEXT = (
@@ -138,7 +137,7 @@ def _start_keyboard(username):
             InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL),
             InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP),
         ],
-        [InlineKeyboardButton("👨‍💻 Developer", url="https://t.me/Vyraenix")],
+        [InlineKeyboardButton("👑 Owner", callback_data="avyra_owner")],
     ])
 
 @bot.on_message(filters.command("start") & filters.private)
@@ -164,6 +163,37 @@ def start_help_callback(_, query):
         query.message.edit_caption(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
     else:
         query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
+
+@bot.on_callback_query(filters.regex("^avyra_owner$"))
+def owner_panel_callback(_, query):
+    if not query.from_user or query.from_user.id != OWNER_ID:
+        return query.answer("This panel is available to the bot owner only.", show_alert=True)
+    query.answer()
+    panel = (
+        "<b>👑 AvyraMusic Owner Panel</b>\\n\\n"
+        "<b>📊 Bot & Runtime</b>\\n"
+        "• <code>/stats</code> — Bot statistics\\n"
+        "• <code>/ac</code> — Active voice chats\\n"
+        "• <code>/health</code> — API/runtime health\\n"
+        "• <code>/sysinfo</code> — System information\\n"
+        "• <code>/disk</code> — Disk usage\\n\\n"
+        "<b>⚙️ Management</b>\\n"
+        "• <code>/broadcast [users|groups|both] message</code> — Broadcast\\n"
+        "• <code>/maintenance on|off|status</code> — Maintenance mode\\n"
+        "• <code>/restart</code> — Restart worker\\n"
+        "• <code>/addsudo user_id</code> / <code>/delsudo user_id</code> — Manage sudo\\n"
+        "• <code>/addauth user_id</code> / <code>/delauth user_id</code> — Manage global auth"
+    )
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("⬅️ Back to Start", callback_data="avyra_home")],
+        [InlineKeyboardButton("❓ Help", callback_data="avyra_help"),
+         InlineKeyboardButton("✖️ Close", callback_data="avyra_close")],
+    ])
+    if query.message.photo:
+        query.message.edit_caption(panel, parse_mode=ParseMode.HTML, reply_markup=keyboard)
+    else:
+        query.message.edit_text(panel, parse_mode=ParseMode.HTML, reply_markup=keyboard)
+
 
 @bot.on_callback_query(filters.regex("^avyra_close$"))
 def close_help_callback(_, query):
