@@ -87,7 +87,7 @@ AvyraMusic is an independent project inspired by the feature set and workflows o
 
 - Group: `/settings`, `/adminmode`, `/playmode`, `/lang en|hi|bn|ur|es|fr`, `/channelplay`, `/voteskip [2-10|off]`, `/auth`, `/unauth`, `/authlist`
 - Owner/sudo: `/stats`, `/ac`, `/activevc`, `/gban`, `/ungban`, `/gbanlist`
-- Owner/sudo diagnostics: `/sysinfo`, `/disk`, `/health`, `/latency`
+- Owner/sudo diagnostics: `/sysinfo`, `/disk`
 - Owner only: `/addsudo`, `/delsudo`, `/broadcast [users|groups|both]`, `/maintenance`, `/restart`
 
 </details>
