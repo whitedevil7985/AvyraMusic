@@ -34,11 +34,11 @@ def stats_cmd(client, message):
             chat_id=message.chat.id,
             photo=START_IMAGE,
             caption=caption,
-            parse_mode="html",
+            parse_mode=ParseMode.HTML,
         )
     except Exception as exc:
         log.warning("Stats photo could not be sent; falling back to text: %s", exc)
-        send_reply(message, caption, parse_mode="html")
+        send_reply(message, caption, parse_mode=ParseMode.HTML)
 
 @bot.on_message(filters.command("broadcast") & filters.private)
 def broadcast_cmd(_, message):
