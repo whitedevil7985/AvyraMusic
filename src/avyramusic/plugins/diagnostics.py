@@ -7,15 +7,10 @@ import resource
 import shutil
 import sys
 import threading
-import time
 
 from pyrogram import filters
 
 from ._common import *
-from ..config import ANANYA_API_URL, MULTIPLATFORM_API_URL
-
-
-_BOOT_TIME = time.monotonic()
 
 
 def _owner_or_sudo(user_id: int) -> bool:
@@ -65,32 +60,6 @@ def disk_cmd(_, message):
     if not message.from_user or not _owner_or_sudo(message.from_user.id):
         return send_reply(message, "This command is owner/sudo-only.")
     send_reply(message, "<b>📦 Storage</b>\n" + _disk_report(), parse_mode="html")
-
-
-@bot.on_message(filters.command("health") & (filters.private | filters.group))
-def health_cmd(_, message):
-    if not message.from_user or not _owner_or_sudo(message.from_user.id):
-        return send_reply(message, "This command is owner/sudo-only.")
-    started = time.perf_counter()
-    try:
-        bot.get_me()
-        telegram_ms = (time.perf_counter() - started) * 1000
-        telegram = f"✅ {telegram_ms:.0f} ms"
-    except Exception as exc:
-        telegram = f"❌ {type(exc).__name__}"
-    providers = []
-    for label, base_url in (("Ananya API", ANANYA_API_URL), ("Multi-platform API", MULTIPLATFORM_API_URL)):
-        if not base_url:
-            providers.append(f"{label}: <i>not configured</i>")
-            continue
-        providers.append(f"{label}: <i>configured</i> ({html.escape(base_url)})")
-    send_reply(
-        message,
-        "<b>🩺 AvyraMusic Health & API Latency Check</b>\n"
-        f"Telegram API: <b>{telegram}</b>\n"
-        + "\n".join(providers),
-        parse_mode="html",
-    )
 
 
 @bot.on_message(filters.command("restart") & (filters.private | filters.group))
