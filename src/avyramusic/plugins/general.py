@@ -145,7 +145,10 @@ def start_cmd(client, message):
     if message.from_user:
         register_user(message.from_user.id)
     name = html.escape(message.from_user.first_name or "Music lover") if message.from_user else "Music lover"
-    username = client.get_me().username
+    me = client.get_me()
+    username = me.username
+    bot_name = html.escape(me.first_name or "Music Bot")
+    bot_link = f'<a href="https://t.me/{username}">{bot_name}</a>' if username else f"<b>{bot_name}</b>"
     message.reply_photo(
         START_IMAGE,
         caption=START_TEXT.format(name=name, version=__version__),
@@ -166,7 +169,7 @@ def start_cmd(client, message):
             started_at = time.strftime("%d %b %Y • %H:%M:%S UTC", time.gmtime())
             client.send_message(
                 LOGGER_ID,
-                "🚀 <b>NEW USER STARTED AVYRAMUSIC</b>\\n"
+                f"🚀 <b>NEW USER STARTED {bot_link}</b>\\n"
                 "━━━━━━━━━━━━━━━━━━\\n"
                 f"👤 <b>User:</b> {user_link}\\n"
                 f"🔗 <b>Username:</b> {username_line}\\n"
@@ -175,7 +178,7 @@ def start_cmd(client, message):
                 f"🕒 <b>Started:</b> <code>{started_at}</code>\\n"
                 "━━━━━━━━━━━━━━━━━━\\n"
                 "🟢 <b>Status:</b> <i>Bot started successfully</i>\\n"
-                "<b>AVYRAMUSIC • USER LOGGER</b>",
+                f"<b>{bot_link} • USER LOGGER</b>",
                 parse_mode=ParseMode.HTML,
                 disable_web_page_preview=True,
             )
@@ -345,6 +348,8 @@ def bot_added_to_group(client, message):
     added_by = message.from_user
     actor = html.escape(added_by.first_name) if added_by else "a group admin"
     username = me.username
+    bot_name = html.escape(me.first_name or "Music Bot")
+    bot_link = f'<a href="https://t.me/{username}">{bot_name}</a>' if username else f"<b>{bot_name}</b>"
     caption = (
         f"Hey {actor} 👋\n\n"
         f"Thanks for adding <b>AVYRAMUSIC</b> to <b>{title}</b>.\n\n"
@@ -422,7 +427,7 @@ def bot_added_to_group(client, message):
                 "🟢 <b>Status:</b> <i>Successfully added</i>\n"
                 "🎵 <b>Music services:</b> <i>Ready to use</i>\n"
                 "💡 <i>Use /play in the group to start streaming.</i>\n"
-                "<b>AVYRAMUSIC • GROUP LOGGER</b>"
+                f"<b>{bot_link} • GROUP LOGGER</b>"
             )
             client.send_message(
                 LOGGER_ID,
