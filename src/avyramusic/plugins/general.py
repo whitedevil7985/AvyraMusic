@@ -25,17 +25,44 @@ START_TEXT = (
 )
 
 HELP_TEXT = (
-    "<b>📚 AvyraMusic — Help Menu</b>\n\n"
-    "Browse commands by category using the buttons below.\n"
-    "🌍 <b>Public</b> — commands available to users.\n"
-    "🛠 <b>Admin</b> — group playback and settings controls.\n"
-    "⚡ <b>Sudo</b> — bot monitoring and management.\n"
-    "👑 <b>Owner</b> — restricted bot administration.\n\n"
-    "<i>Tip: use /help command for command details. Need help? Contact Support.</i>"
+    "<b>Welcome, {name}!</b>\n\n"
+    "<b>AvyraMusic || Music Bot</b> is a fast, reliable, and feature-rich "
+    "music bot for Telegram voice and video chats.\n"
+    "<b>Supported platforms:</b> YouTube, Spotify, Apple Music, "
+    "SoundCloud, Deezer, Twitch, and many more.\n"
+    "Select a category below to browse the available commands."
 )
 
 HELP_PAGES = {
-    "public": (
+    "users": (
+        "<b>👥 User Commands</b>\\n\\n"
+        "Commands available to everyone. Open <b>Playlist</b> for music and queue controls."
+    ),
+    "playlist": (
+        "<b>🎵 Playlist & Music Commands</b>\\n\\n"
+        "• <code>/play</code> — Play a song or add it to queue\\n"
+        "• <code>/fplay</code> — Force play\\n"
+        "• <code>/vplay</code> — Play video\\n"
+        "• <code>/fvplay</code> — Force video play\\n"
+        "• <code>/live</code> — Play a direct stream URL\\n"
+        "• <code>/queue</code> — View and manage queue\\n"
+        "• <code>/skip</code> — Skip current track\\n"
+        "• <code>/remove</code> / <code>/move</code> — Manage queued tracks\\n"
+        "• <code>/clear</code> / <code>/shuffle</code> — Queue controls\\n"
+        "• <code>/lyrics</code> — Find lyrics"
+    ),
+    "autoplay": (
+        "<b>🔁 Autoplay</b>\\n\\n"
+        "Use the <b>Autoplay</b> button on the Now Playing panel to turn automatic recommendations on or off.\\n"
+        "When enabled, AvyraMusic searches for and plays a suitable next track after the queue ends."
+    ),
+    "devs": (
+        "<b>💻 Developer & Bot Tools</b>\\n\\n"
+        "• <code>/ping</code> — Check bot response and system stats\\n"
+        "• <code>/health</code> — Check bot health\\n"
+        "• <code>/id</code> — Get user and chat IDs"
+    ),
+    "admins": (
         "<b>🌍 Public Commands</b>\n\n"
         "<b>🎵 Music & Queue</b>\n"
         "• <code>/play</code> — Play a song or add it to queue\n"
@@ -93,22 +120,26 @@ def _help_keyboard(page=None):
     if page:
         rows = [
             [InlineKeyboardButton("⬅️ Back", callback_data="avyra_help")],
-            [InlineKeyboardButton("🏠 Home", callback_data="avyra_home")],
+            [
+                InlineKeyboardButton("🏠 Home", callback_data="avyra_home"),
+                InlineKeyboardButton("✖️ Close", callback_data="avyra_close"),
+            ],
         ]
     else:
         rows = [
             [
+                InlineKeyboardButton("👥 Users", callback_data="avyra_help:users"),
                 InlineKeyboardButton("🛠 Admins", callback_data="avyra_help:admins"),
-                InlineKeyboardButton("🌍 Public", callback_data="avyra_help:public"),
-            ],
-            [
                 InlineKeyboardButton("👑 Owner", callback_data="avyra_help:owner"),
-                InlineKeyboardButton("⚡ Sudoers", callback_data="avyra_help:sudoers"),
             ],
-            [InlineKeyboardButton("⬅️ Back to Welcome", callback_data="avyra_home")],
             [
-                InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL),
-                InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP),
+                InlineKeyboardButton("🎵 Playlist", callback_data="avyra_help:playlist"),
+                InlineKeyboardButton("💻 Devs", callback_data="avyra_help:devs"),
+                InlineKeyboardButton("🔁 Autoplay", callback_data="avyra_help:autoplay"),
+            ],
+            [
+                InlineKeyboardButton("🏠 Home", callback_data="avyra_home"),
+                InlineKeyboardButton("✖️ Close", callback_data="avyra_close"),
             ],
         ]
     return InlineKeyboardMarkup(rows)
@@ -137,16 +168,22 @@ def start_cmd(client, message):
         reply_markup=_start_keyboard(username),
     )
 
-@bot.on_callback_query(filters.regex("^avyra_help(?::(admins|public|owner|sudoers))?$"))
+@bot.on_callback_query(filters.regex("^avyra_help(?::(users|admins|owner|playlist|devs|autoplay))?$"))
 def start_help_callback(_, query):
     query.answer()
     data = query.data.split(":", 1)
     page = data[1] if len(data) > 1 else None
-    text = HELP_PAGES.get(page, HELP_TEXT) if page else HELP_TEXT
+    text = HELP_PAGES.get(page, HELP_TEXT.format(name=html.escape(query.from_user.first_name or "Music lover"))) if page else HELP_TEXT.format(name=html.escape(query.from_user.first_name or "Music lover"))
     if query.message.photo:
         query.message.edit_caption(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
     else:
         query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=_help_keyboard(page))
+
+@bot.on_callback_query(filters.regex("^avyra_close$"))
+def close_help_callback(_, query):
+    query.answer()
+    query.message.delete()
+
 
 @bot.on_callback_query(filters.regex("^avyra_home$"))
 def start_home_callback(client, query):
