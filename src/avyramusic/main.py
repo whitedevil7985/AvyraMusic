@@ -1,6 +1,7 @@
 """AvyraMusic application entry point."""
 import html
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version as package_version
 
 from pyrogram.enums import ParseMode
 
@@ -25,26 +26,39 @@ def main() -> None:
             account.id,
         )
         if LOGGER_ID:
-            started_at = datetime.now(timezone.utc).strftime("%d %b %Y • %H:%M:%S UTC")
             try:
-                safe_username = html.escape(username)
+                try:
+                    pytgcalls_version = package_version("py-tgcalls")
+                except PackageNotFoundError:
+                    pytgcalls_version = "unknown"
+
+                # Send the userbot startup notice from each assistant account,
+                # matching the separate Userbot/Bot entries in the logger chat.
+                for player in players.players:
+                    try:
+                        players._submit(
+                            players._invoke(
+                                player.client,
+                                "send_message",
+                                LOGGER_ID,
+                                "Userbot started.",
+                            )
+                        )
+                    except Exception:
+                        log.exception(
+                            "Could not send userbot startup notice for %s to LOGGER_ID=%s",
+                            player.client.name,
+                            LOGGER_ID,
+                        )
+
                 bot.send_message(
                     LOGGER_ID,
-                    f"🟢 <b>AVYRAMUSIC BOT ONLINE</b>  •  🤖 {safe_username}  •  🆔 <code>{account.id}</code>  •  🎧 <code>{len(players.players)}</code> assistants  •  🕒 <code>{started_at}</code>",
+                    "🟢 <b>Bot started</b>\\n"
+                    f"<code>PyTgCalls {html.escape(pytgcalls_version)}</code>",
                     parse_mode=ParseMode.HTML,
                 )
-                for player in players.players:
-                    assistant = player.client.get_me()
-                    assistant_name = f"@{assistant.username}" if assistant.username else assistant.first_name
-                    safe_assistant_name = html.escape(assistant_name)
-                    safe_session = html.escape(str(player.client.name))
-                    bot.send_message(
-                        LOGGER_ID,
-                        f"🟢 <b>ASSISTANT ONLINE</b>  •  🎧 {safe_assistant_name}  •  🧩 <code>{safe_session}</code>  •  🆔 <code>{assistant.id}</code>  •  🕒 <code>{started_at}</code>",
-                        parse_mode=ParseMode.HTML,
-                    )
             except Exception:
-                log.exception("Could not send startup notification(s) to LOGGER_ID=%s", LOGGER_ID)
+                log.exception("Could not send bot startup notification to LOGGER_ID=%s", LOGGER_ID)
         else:
             log.info("LOGGER_ID is not configured; Telegram startup notifications are disabled")
         from pytgcalls import idle
