@@ -126,7 +126,7 @@ def active_chats_cmd(_, message):
 
     if len(active_ids) > 40:
         lines.append(f"\n…and {len(active_ids) - 40} more active chat(s).")
-    send_reply(message, "\n".join(lines), parse_mode="html", disable_web_page_preview=True)
+    send_reply(message, "\n".join(lines), parse_mode="html")
 
 
 @bot.on_message(filters.command(["activevc", "activevoice", "activev"]))
