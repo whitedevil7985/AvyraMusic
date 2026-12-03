@@ -11,7 +11,7 @@ from pyrogram.enums import ParseMode
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto
 from ._common import *
 from .. import __version__
-from ..config import START_IMAGE, LOGGER_ID, UPDATES_CHANNEL, SUPPORT_GROUP
+from ..config import START_IMAGE, LOGGER_ID, UPDATES_CHANNEL, SUPPORT_GROUP, OWNER_USERNAME
 from ..database.storage import register_chat
 
 START_TEXT = (
@@ -137,7 +137,7 @@ def _start_keyboard(username):
             InlineKeyboardButton("📢 Updates Channel", url=UPDATES_CHANNEL),
             InlineKeyboardButton("💬 Support Group", url=SUPPORT_GROUP),
         ],
-        [InlineKeyboardButton("👑 Owner", url=f"tg://user?id={OWNER_ID}")],
+        [InlineKeyboardButton("👑 Owner", url=f"https://t.me/{OWNER_USERNAME}")],
     ])
 
 @bot.on_message(filters.command("start") & filters.private)
