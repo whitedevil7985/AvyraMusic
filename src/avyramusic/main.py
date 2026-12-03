@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version as package_version
 
 from pyrogram.enums import ParseMode
+from pyrogram.types import BotCommand, BotCommandScopeDefault
 
 from .config import LOGGER_ID
 from .core.runtime import bot, players, log
@@ -19,6 +20,36 @@ def main() -> None:
     try:
         bot.start()
         account = bot.get_me()
+        try:
+            bot.set_bot_commands(
+                [
+                    BotCommand("start", "Welcome menu"),
+                    BotCommand("play", "Play a song or audio"),
+                    BotCommand("fplay", "Force play a song"),
+                    BotCommand("vplay", "Play a video song"),
+                    BotCommand("fvplay", "Force play video"),
+                    BotCommand("live", "Play a live stream URL"),
+                    BotCommand("queue", "Show the music queue"),
+                    BotCommand("skip", "Skip current or queued song"),
+                    BotCommand("pause", "Pause the current song"),
+                    BotCommand("resume", "Resume playback"),
+                    BotCommand("stop", "Stop playback and clear queue"),
+                    BotCommand("seek", "Fast forward the song"),
+                    BotCommand("seekback", "Rewind the song"),
+                    BotCommand("speed", "Change playback speed"),
+                    BotCommand("volume", "Set music volume"),
+                    BotCommand("shuffle", "Shuffle the queue"),
+                    BotCommand("repeat", "Set repeat mode"),
+                    BotCommand("lyrics", "Find song lyrics"),
+                    BotCommand("settings", "Open group music settings"),
+                    BotCommand("help", "Show commands and help"),
+                    BotCommand("ping", "Check bot response and system status"),
+                ],
+                scope=BotCommandScopeDefault(),
+            )
+            log.info("Registered Telegram bot command menu")
+        except Exception:
+            log.exception("Could not register Telegram bot command menu")
         username = f"@{account.username}" if account.username else account.first_name
         log.info(
             "AvyraMusic bot started successfully: %s | bot_id=%s",
