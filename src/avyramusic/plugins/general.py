@@ -73,7 +73,6 @@ HELP_PAGES = {
         "• <code>/ping</code> — Telegram latency and system usage\n"
         "• <code>/id</code> — Show user and chat IDs\n"
         "• <code>/stats</code> — Bot statistics (owner/sudo)\n"
-        "• <code>/health</code> — Runtime health (owner/sudo)\n"
         "• <code>/sysinfo</code> / <code>/system</code> — System information (owner/sudo)\n"
         "• <code>/disk</code> — Disk usage (owner/sudo)\n"
         "• <code>/ac</code> / <code>/activevc</code> — Active voice chats (owner/sudo)"
